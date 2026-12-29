@@ -34,8 +34,6 @@ import { CreateCampaignModal } from './components/CreateCampaignModal';
 import { ShareModal } from './components/ShareModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import { ResultsTab } from './components/ResultsTab';
-import { ReviewsTab } from './components/ReviewsTab';
-import { EmailStatusTab } from './components/EmailStatusTab';
 import { ToastHost } from './components/ToastHost';
 
 const DEFAULT_FILTERS: FilterState = {
@@ -135,7 +133,7 @@ export default function App() {
     });
   }, [data.campaigns, filters.search, filters.status]);
 
-  // KPI calculations strictly synced with campaigns, awardEvents & reviews
+  // KPI calculations strictly synced with campaigns & awardEvents
   const kpis = useMemo(() => {
     const bounds = getPeriodBounds(filters.period, filters.customStart, filters.customEnd);
     const activeCount = data.campaigns.filter((c) => c.status === 'Active').length;
@@ -145,8 +143,7 @@ export default function App() {
       if (bounds.end && ts > bounds.end.getTime()) return sum;
       return sum + ev.amount;
     }, 0);
-    const needsReviewCount = data.reviews.filter((r) => r.status === 'pending').length;
-    return { activeCount, creditsAwardedInPeriod, needsReviewCount };
+    return { activeCount, creditsAwardedInPeriod };
   }, [data, filters.period, filters.customStart, filters.customEnd]);
 
   const nowIso = () => getReferenceNow().toISOString();
@@ -266,14 +263,6 @@ export default function App() {
           ],
         };
       }),
-      reviews: prev.reviews.map((r) =>
-        r.campaignId === id
-          ? { ...r, campaignName: updates.name, campaignCode: updates.code }
-          : r
-      ),
-      emails: prev.emails.map((e) =>
-        e.campaignId === id ? { ...e, campaignName: updates.name } : e
-      ),
     }));
     pushToast(`Saved changes to "${updates.name}"`);
   };
@@ -393,116 +382,10 @@ export default function App() {
       ...prev,
       campaigns: prev.campaigns.filter((c) => c.id !== deletedId),
       awardEvents: prev.awardEvents.filter((e) => e.campaignId !== deletedId),
-      reviews: prev.reviews.filter((r) => r.campaignId !== deletedId),
-      emails: prev.emails.filter((e) => e.campaignId !== deletedId),
     }));
     if (selectedCampaignId === deletedId) setSelectedCampaignId(null);
     setDeleteTarget(null);
     pushToast(`Deleted "${deletedName}"`, 'info');
-  };
-
-  const handleApproveReview = (reviewId: string) => {
-    const rev = data.reviews.find((r) => r.id === reviewId);
-    if (!rev || rev.status !== 'pending') return;
-    const ts = nowIso();
-    const newEvent: AwardEvent = {
-      id: generateId('ev'),
-      campaignId: rev.campaignId,
-      date: ts,
-      amount: rev.creditsAtStake,
-      signups: 1,
-    };
-    setData((prev) => ({
-      ...prev,
-      awardEvents: [...prev.awardEvents, newEvent],
-      reviews: prev.reviews.map((r) =>
-        r.id === reviewId
-          ? {
-              ...r,
-              status: 'approved',
-              resolutionNote: 'Approved by admin',
-              resolvedAt: ts,
-            }
-          : r
-      ),
-      campaigns: prev.campaigns.map((c) => {
-        if (c.id !== rev.campaignId) return c;
-        const nextAwarded = c.awardedCredits + rev.creditsAtStake;
-        const reachedCap = nextAwarded >= c.totalBudget;
-        return {
-          ...c,
-          awardedCredits: nextAwarded,
-          status: reachedCap ? 'Completed' : c.status,
-          updatedAt: ts,
-          activity: [
-            {
-              id: generateId('act'),
-              timestamp: ts,
-              actor: 'Sathvik G',
-              action: `Approved signup for ${rev.userName} (${rev.campaignCode}, +${formatCredits(rev.creditsAtStake)} credits)${
-                reachedCap ? ' · Budget cap reached' : ''
-              }`,
-            },
-            ...c.activity,
-          ],
-        };
-      }),
-    }));
-    pushToast(`Approved review · awarded ${formatCredits(rev.creditsAtStake)} credits`);
-  };
-
-  const handleRejectReview = (reviewId: string, note: string) => {
-    const rev = data.reviews.find((r) => r.id === reviewId);
-    if (!rev || rev.status !== 'pending') return;
-    const ts = nowIso();
-    setData((prev) => ({
-      ...prev,
-      reviews: prev.reviews.map((r) =>
-        r.id === reviewId
-          ? {
-              ...r,
-              status: 'rejected',
-              resolutionNote: note,
-              resolvedAt: ts,
-            }
-          : r
-      ),
-      campaigns: prev.campaigns.map((c) => {
-        if (c.id !== rev.campaignId) return c;
-        return {
-          ...c,
-          updatedAt: ts,
-          activity: [
-            {
-              id: generateId('act'),
-              timestamp: ts,
-              actor: 'Sathvik G',
-              action: `Rejected signup for ${rev.userName} (${formatCredits(rev.creditsAtStake)} credits not awarded)`,
-            },
-            ...c.activity,
-          ],
-        };
-      }),
-    }));
-    pushToast(`Rejected review for ${rev.userName}`, 'info');
-  };
-
-  const handleResendEmail = (emailId: string) => {
-    const ts = nowIso();
-    setData((prev) => ({
-      ...prev,
-      emails: prev.emails.map((em) =>
-        em.id === emailId
-          ? {
-              ...em,
-              status: 'Delivered',
-              sentAt: ts,
-              attempts: em.attempts + 1,
-            }
-          : em
-      ),
-    }));
-    pushToast('Notification resent and delivered');
   };
 
   const handleResetDemoData = () => {
@@ -591,13 +474,11 @@ export default function App() {
             <KpiCards
               activeCount={kpis.activeCount}
               creditsAwardedInPeriod={kpis.creditsAwardedInPeriod}
-              needsReviewCount={kpis.needsReviewCount}
               onClickActive={() => {
                 setActiveTab('campaigns');
                 setFilters((p) => ({ ...p, status: p.status === 'Active' ? 'all' : 'Active' }));
               }}
               onClickAwarded={() => setActiveTab('results')}
-              onClickNeedsReview={() => setActiveTab('reviews')}
             />
 
             {/* Tabs */}
@@ -616,38 +497,19 @@ export default function App() {
               >
                 Results
               </button>
-              <button
-                type="button"
-                className={`tab-btn ${activeTab === 'reviews' ? 'active' : ''}`}
-                onClick={() => setActiveTab('reviews')}
-              >
-                Reviews
-                {kpis.needsReviewCount > 0 && (
-                  <span className="tab-badge">{kpis.needsReviewCount}</span>
-                )}
-              </button>
-              <button
-                type="button"
-                className={`tab-btn ${activeTab === 'emails' ? 'active' : ''}`}
-                onClick={() => setActiveTab('emails')}
-              >
-                Email status
-              </button>
             </nav>
 
             {/* Filter Bar (shown on Campaigns and Results) */}
-            {(activeTab === 'campaigns' || activeTab === 'results') && (
-              <FilterBar
-                filters={filters}
-                hasActiveFilters={hasActiveFilters}
-                onChange={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
-                onApply={() => pushToast('Filters applied', 'info')}
-                onClear={() => {
-                  setFilters(DEFAULT_FILTERS);
-                  pushToast('Filters cleared', 'info');
-                }}
-              />
-            )}
+            <FilterBar
+              filters={filters}
+              hasActiveFilters={hasActiveFilters}
+              onChange={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
+              onApply={() => pushToast('Filters applied', 'info')}
+              onClear={() => {
+                setFilters(DEFAULT_FILTERS);
+                pushToast('Filters cleared', 'info');
+              }}
+            />
 
             {/* Active Tab Body */}
             {activeTab === 'campaigns' && (
@@ -676,24 +538,6 @@ export default function App() {
                 filters={filters}
                 onSelectCampaign={(id) => handleSelectRow(id, false)}
                 onExportSuccess={() => pushToast('Exported results CSV')}
-              />
-            )}
-
-            {activeTab === 'reviews' && (
-              <ReviewsTab
-                reviews={data.reviews}
-                isAdmin={isAdmin}
-                onApprove={handleApproveReview}
-                onReject={handleRejectReview}
-              />
-            )}
-
-            {activeTab === 'emails' && (
-              <EmailStatusTab
-                emails={data.emails}
-                reportingTimezone={filters.timezone}
-                isAdmin={isAdmin}
-                onResend={handleResendEmail}
               />
             )}
           </main>
@@ -737,7 +581,7 @@ export default function App() {
       {deleteTarget && (
         <ConfirmModal
           title="Delete Campaign"
-          description={`Are you sure you want to permanently delete "${deleteTarget.name}"? Its reward rules, results history, and associated review records will be removed.`}
+          description={`Are you sure you want to permanently delete "${deleteTarget.name}"? Its reward rules and results history will be removed.`}
           confirmLabel="Delete Campaign"
           onCancel={() => setDeleteTarget(null)}
           onConfirm={handleDeleteConfirm}
@@ -747,7 +591,7 @@ export default function App() {
       {resetConfirmOpen && (
         <ConfirmModal
           title="Reset Demo Data"
-          description="This will restore the default sample campaigns, reviews, awards, and email delivery logs. Any local edits will be replaced."
+          description="This will restore the default sample campaigns and awards. Any local edits will be replaced."
           confirmLabel="Reset Data"
           onCancel={() => setResetConfirmOpen(false)}
           onConfirm={handleResetDemoData}

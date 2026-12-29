@@ -1,6 +1,6 @@
 export type CampaignStatus = 'Active' | 'Draft' | 'Paused' | 'Completed';
 
-export type AdminTab = 'campaigns' | 'results' | 'reviews' | 'emails';
+export type AdminTab = 'campaigns' | 'results';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 

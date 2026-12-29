@@ -3,12 +3,10 @@ import { Pencil, X, Share2, Copy, Check } from 'lucide-react';
 import type { Campaign, CampaignStatus } from '../types/campaign';
 import {
   TIMEZONES,
-  VALIDITY_OPTIONS,
   datetimeLocalToIso,
   formatCredits,
   formatDateTimeInZone,
   formatRelativeTime,
-  formatValidity,
   isoToDatetimeLocal,
 } from '../utils/format';
 
@@ -43,7 +41,6 @@ interface DraftValues {
   code: string;
   description: string;
   signupCredits: string;
-  validityDays: string;
   totalBudget: string;
   startLocal: string;
   endLocal: string;
@@ -56,7 +53,6 @@ function buildDraft(c: Campaign): DraftValues {
     code: c.code,
     description: c.description,
     signupCredits: String(c.signupCredits),
-    validityDays: c.validityDays === null ? 'none' : String(c.validityDays),
     totalBudget: String(c.totalBudget),
     startLocal: isoToDatetimeLocal(c.startDate, c.timezone),
     endLocal: isoToDatetimeLocal(c.endDate, c.timezone),
@@ -184,7 +180,7 @@ export function CampaignDetailsDrawer({
       code: cleanedCode,
       description: draft.description.trim(),
       signupCredits: Math.round(parsedSignupCredits),
-      validityDays: draft.validityDays === 'none' ? null : Number(draft.validityDays),
+      validityDays: campaign.validityDays,
       totalBudget: Math.round(parsedBudget),
       startDate: datetimeLocalToIso(draft.startLocal, draft.timezone),
       endDate: datetimeLocalToIso(draft.endLocal, draft.timezone),
@@ -399,31 +395,6 @@ export function CampaignDetailsDrawer({
                 </strong>
                 .
               </span>
-            </div>
-
-            <div className="field-group">
-              <label className="field-label" htmlFor="drawer-validity">
-                Validity
-              </label>
-              {editMode ? (
-                <select
-                  id="drawer-validity"
-                  className="select"
-                  value={draft.validityDays}
-                  onChange={(e) => setDraft((p) => ({ ...p, validityDays: e.target.value }))}
-                >
-                  {VALIDITY_OPTIONS.map((opt) => (
-                    <option
-                      key={opt.value === null ? 'none' : opt.value}
-                      value={opt.value === null ? 'none' : String(opt.value)}
-                    >
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <div className="field-static-box">{formatValidity(campaign.validityDays)}</div>
-              )}
             </div>
           </div>
 

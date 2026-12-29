@@ -3,19 +3,15 @@ import { formatCredits } from '../utils/format';
 interface KpiCardsProps {
   activeCount: number;
   creditsAwardedInPeriod: number;
-  needsReviewCount: number;
   onClickActive: () => void;
   onClickAwarded: () => void;
-  onClickNeedsReview: () => void;
 }
 
 export function KpiCards({
   activeCount,
   creditsAwardedInPeriod,
-  needsReviewCount,
   onClickActive,
   onClickAwarded,
-  onClickNeedsReview,
 }: KpiCardsProps) {
   return (
     <section className="kpi-grid" aria-label="Campaign summary metrics">
@@ -41,18 +37,6 @@ export function KpiCards({
       >
         <div className="kpi-label">Credits awarded</div>
         <div className="kpi-value">{formatCredits(creditsAwardedInPeriod)}</div>
-      </div>
-
-      <div
-        className="kpi-card clickable"
-        role="button"
-        tabIndex={0}
-        onClick={onClickNeedsReview}
-        onKeyDown={(e) => e.key === 'Enter' && onClickNeedsReview()}
-        title="Open pending review queue"
-      >
-        <div className="kpi-label">Needs review</div>
-        <div className="kpi-value">{formatCredits(needsReviewCount)}</div>
       </div>
     </section>
   );

@@ -18,7 +18,6 @@ import type { Campaign, CampaignStatus } from '../types/campaign';
 import {
   formatCredits,
   formatDateTimeInZone,
-  formatValidity,
 } from '../utils/format';
 
 type SortKey = 'name' | 'budget' | 'status';
@@ -242,7 +241,6 @@ export function CampaignsTable({
                         {formatCredits(campaign.signupCredits)} credits
                       </span>
                     </div>
-                    <div className="cell-sub">{formatValidity(campaign.validityDays)}</div>
                   </td>
 
                   {/* Budget column */}

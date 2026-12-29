@@ -1,16 +1,5 @@
-import type {
-  AwardEvent,
-  Campaign,
-  EmailLogItem,
-  ReviewItem,
-  ThemeMode,
-} from '../types/campaign';
-import {
-  SEED_AWARD_EVENTS,
-  SEED_CAMPAIGNS,
-  SEED_EMAILS,
-  SEED_REVIEWS,
-} from '../data/seedData';
+import type { AwardEvent, Campaign, ThemeMode } from '../types/campaign';
+import { SEED_AWARD_EVENTS, SEED_CAMPAIGNS } from '../data/seedData';
 
 const STORAGE_KEY = 'campaigns_admin_panel_v3';
 const THEME_KEY = 'campaigns_admin_theme_v1';
@@ -18,8 +7,6 @@ const THEME_KEY = 'campaigns_admin_theme_v1';
 export interface PersistedState {
   campaigns: Campaign[];
   awardEvents: AwardEvent[];
-  reviews: ReviewItem[];
-  emails: EmailLogItem[];
 }
 
 export function getInitialState(): PersistedState {
@@ -30,17 +17,10 @@ export function getInitialState(): PersistedState {
       const validCampaigns =
         Array.isArray(parsed.campaigns) &&
         parsed.campaigns.every((c) => typeof c.signupCredits === 'number');
-      if (
-        validCampaigns &&
-        Array.isArray(parsed.awardEvents) &&
-        Array.isArray(parsed.reviews) &&
-        Array.isArray(parsed.emails)
-      ) {
+      if (validCampaigns && Array.isArray(parsed.awardEvents)) {
         return {
           campaigns: parsed.campaigns!,
           awardEvents: parsed.awardEvents,
-          reviews: parsed.reviews,
-          emails: parsed.emails,
         };
       }
     }
@@ -54,8 +34,6 @@ export function cloneSeedState(): PersistedState {
   return {
     campaigns: structuredClone(SEED_CAMPAIGNS),
     awardEvents: structuredClone(SEED_AWARD_EVENTS),
-    reviews: structuredClone(SEED_REVIEWS),
-    emails: structuredClone(SEED_EMAILS),
   };
 }
 
