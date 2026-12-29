@@ -177,6 +177,14 @@ export default function App() {
     [data.campaigns]
   );
 
+  const signupsByCampaign = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const ev of data.awardEvents) {
+      map[ev.campaignId] = (map[ev.campaignId] ?? 0) + ev.signups;
+    }
+    return map;
+  }, [data.awardEvents]);
+
   const handleCreateCampaign = (payload: {
     name: string;
     code: string;
@@ -515,6 +523,7 @@ export default function App() {
             {activeTab === 'campaigns' && (
               <CampaignsTable
                 campaigns={filteredCampaigns}
+                signupsByCampaign={signupsByCampaign}
                 reportingTimezone={filters.timezone}
                 selectedId={selectedCampaignId}
                 isAdmin={isAdmin}
@@ -546,6 +555,7 @@ export default function App() {
           {selectedCampaign && (
             <CampaignDetailsDrawer
               campaign={selectedCampaign}
+              signupsCount={signupsByCampaign[selectedCampaign.id] ?? 0}
               allCodes={allCodes}
               reportingTimezone={filters.timezone}
               initialEditMode={drawerEditMode}

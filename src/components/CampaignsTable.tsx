@@ -20,11 +20,12 @@ import {
   formatDateTimeInZone,
 } from '../utils/format';
 
-type SortKey = 'name' | 'budget' | 'status';
+type SortKey = 'name' | 'signups' | 'budget' | 'status';
 type SortDir = 'asc' | 'desc';
 
 interface CampaignsTableProps {
   campaigns: Campaign[];
+  signupsByCampaign: Record<string, number>;
   reportingTimezone: string;
   selectedId: string | null;
   isAdmin: boolean;
@@ -44,6 +45,7 @@ const ALL_STATUSES: CampaignStatus[] = ['Active', 'Draft', 'Paused', 'Completed'
 
 export function CampaignsTable({
   campaigns,
+  signupsByCampaign,
   reportingTimezone,
   selectedId,
   isAdmin,
@@ -101,6 +103,11 @@ export function CampaignsTable({
     if (!sortKey) return 0;
     const factor = sortDir === 'asc' ? 1 : -1;
     if (sortKey === 'name') return a.name.localeCompare(b.name) * factor;
+    if (sortKey === 'signups') {
+      const sA = signupsByCampaign[a.id] ?? 0;
+      const sB = signupsByCampaign[b.id] ?? 0;
+      return (sA - sB) * factor;
+    }
     if (sortKey === 'status') return a.status.localeCompare(b.status) * factor;
     const pctA = a.totalBudget > 0 ? a.awardedCredits / a.totalBudget : 0;
     const pctB = b.totalBudget > 0 ? b.awardedCredits / b.totalBudget : 0;
@@ -169,6 +176,12 @@ export function CampaignsTable({
               </th>
               <th>Campaign Code</th>
               <th>Signup Credits</th>
+              <th className="sortable" onClick={() => toggleSort('signups')}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  Number of Signups
+                  <ArrowUpDown size={12} style={{ opacity: sortKey === 'signups' ? 1 : 0.45 }} />
+                </span>
+              </th>
               <th className="sortable" onClick={() => toggleSort('budget')}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                   Budget
@@ -241,6 +254,11 @@ export function CampaignsTable({
                         {formatCredits(campaign.signupCredits)} credits
                       </span>
                     </div>
+                  </td>
+
+                  {/* Number of Signups column */}
+                  <td style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                    {formatCredits(signupsByCampaign[campaign.id] ?? 0)}
                   </td>
 
                   {/* Budget column */}

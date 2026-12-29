@@ -12,6 +12,7 @@ import {
 
 interface CampaignDetailsDrawerProps {
   campaign: Campaign;
+  signupsCount: number;
   allCodes: Array<{ id: string; code: string }>;
   reportingTimezone: string;
   initialEditMode: boolean;
@@ -62,6 +63,7 @@ function buildDraft(c: Campaign): DraftValues {
 
 export function CampaignDetailsDrawer({
   campaign,
+  signupsCount,
   allCodes,
   reportingTimezone,
   initialEditMode,
@@ -395,6 +397,13 @@ export function CampaignDetailsDrawer({
                 </strong>
                 .
               </span>
+            </div>
+
+            <div className="field-group">
+              <span className="field-label">Number of Signups</span>
+              <div className="field-static-box" style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                {formatCredits(signupsCount)}
+              </div>
             </div>
           </div>
 
