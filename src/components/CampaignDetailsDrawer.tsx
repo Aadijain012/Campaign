@@ -620,24 +620,13 @@ export function CampaignDetailsDrawer({
                 </button>
               </>
             ) : (
-              <>
-                {isAdmin && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => setEditMode(true)}
-                  >
-                    Edit Details
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={onClose}
-                >
-                  Close
-                </button>
-              </>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={onClose}
+              >
+                Close
+              </button>
             )}
           </div>
 

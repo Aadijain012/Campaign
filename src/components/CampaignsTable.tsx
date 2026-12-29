@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Pencil,
   Check,
-  X,
   Share2,
   MoreHorizontal,
   ArrowUpDown,
@@ -17,7 +16,6 @@ import {
 } from 'lucide-react';
 import type { Campaign, CampaignStatus } from '../types/campaign';
 import {
-  VALIDITY_OPTIONS,
   formatCredits,
   formatDateTimeInZone,
   formatValidity,
@@ -28,19 +26,11 @@ type SortDir = 'asc' | 'desc';
 
 interface CampaignsTableProps {
   campaigns: Campaign[];
-  allCodes: Array<{ id: string; code: string }>;
   reportingTimezone: string;
   selectedId: string | null;
   isAdmin: boolean;
   hasActiveFilters: boolean;
   onSelectRow: (id: string, editMode?: boolean) => void;
-  onInlineUpdateName: (id: string, name: string) => void;
-  onInlineUpdateCode: (id: string, code: string) => void;
-  onInlineUpdateReward: (
-    id: string,
-    signupCredits: number,
-    validityDays: number | null
-  ) => void;
   onChangeStatus: (id: string, status: CampaignStatus) => void;
   onShare: (campaign: Campaign) => void;
   onCopiedCode: (code: string) => void;
@@ -55,15 +45,11 @@ const ALL_STATUSES: CampaignStatus[] = ['Active', 'Draft', 'Paused', 'Completed'
 
 export function CampaignsTable({
   campaigns,
-  allCodes,
   reportingTimezone,
   selectedId,
   isAdmin,
   hasActiveFilters,
   onSelectRow,
-  onInlineUpdateName,
-  onInlineUpdateCode,
-  onInlineUpdateReward,
   onChangeStatus,
   onShare,
   onCopiedCode,
@@ -73,17 +59,6 @@ export function CampaignsTable({
   onClearFilters,
   onOpenCreate,
 }: CampaignsTableProps) {
-  const [editingNameId, setEditingNameId] = useState<string | null>(null);
-  const [nameDraft, setNameDraft] = useState('');
-
-  const [editingCodeId, setEditingCodeId] = useState<string | null>(null);
-  const [codeDraft, setCodeDraft] = useState('');
-  const [codeError, setCodeError] = useState('');
-
-  const [editingRewardId, setEditingRewardId] = useState<string | null>(null);
-  const [creditsDraft, setCreditsDraft] = useState('0');
-  const [validityDraft, setValidityDraft] = useState<string>('30');
-
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [openStatusId, setOpenStatusId] = useState<string | null>(null);
@@ -104,9 +79,6 @@ export function CampaignsTable({
       if (e.key === 'Escape') {
         setOpenMenuId(null);
         setOpenStatusId(null);
-        setEditingNameId(null);
-        setEditingCodeId(null);
-        setEditingRewardId(null);
       }
     };
     document.addEventListener('mousedown', closePopovers);
@@ -135,67 +107,6 @@ export function CampaignsTable({
     const pctB = b.totalBudget > 0 ? b.awardedCredits / b.totalBudget : 0;
     return (pctA - pctB) * factor;
   });
-
-  const startEditName = (campaign: Campaign) => {
-    setEditingCodeId(null);
-    setEditingRewardId(null);
-    setOpenMenuId(null);
-    setOpenStatusId(null);
-    setEditingNameId(campaign.id);
-    setNameDraft(campaign.name);
-  };
-
-  const saveEditName = (id: string) => {
-    const trimmed = nameDraft.trim();
-    if (trimmed.length < 2) return;
-    onInlineUpdateName(id, trimmed);
-    setEditingNameId(null);
-  };
-
-  const startEditCode = (campaign: Campaign) => {
-    setEditingNameId(null);
-    setEditingRewardId(null);
-    setOpenMenuId(null);
-    setOpenStatusId(null);
-    setEditingCodeId(campaign.id);
-    setCodeDraft(campaign.code);
-    setCodeError('');
-  };
-
-  const saveEditCode = (id: string) => {
-    const cleaned = codeDraft.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-    if (cleaned.length < 3) {
-      setCodeError('Min 3 chars (A-Z, 0-9, -, _)');
-      return;
-    }
-    const duplicate = allCodes.some(
-      (entry) => entry.id !== id && entry.code.toUpperCase() === cleaned
-    );
-    if (duplicate) {
-      setCodeError('Code already in use');
-      return;
-    }
-    onInlineUpdateCode(id, cleaned);
-    setEditingCodeId(null);
-    setCodeError('');
-  };
-
-  const startEditReward = (campaign: Campaign) => {
-    setEditingNameId(null);
-    setEditingCodeId(null);
-    setOpenMenuId(null);
-    setOpenStatusId(null);
-    setEditingRewardId(campaign.id);
-    setCreditsDraft(String(campaign.signupCredits));
-    setValidityDraft(campaign.validityDays === null ? 'none' : String(campaign.validityDays));
-  };
-
-  const saveEditReward = (id: string) => {
-    const credits = Math.max(0, Math.round(Number(creditsDraft) || 0));
-    const validityDays = validityDraft === 'none' ? null : Number(validityDraft);
-    onInlineUpdateReward(id, credits, validityDays);
-    setEditingRewardId(null);
-  };
 
   const copyCode = async (campaign: Campaign) => {
     try {
@@ -301,60 +212,9 @@ export function CampaignsTable({
                 >
                   {/* Campaign column */}
                   <td>
-                    {editingNameId === campaign.id ? (
-                      <div
-                        className="inline-edit-wrap"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <input
-                          type="text"
-                          className="inline-edit-input"
-                          value={nameDraft}
-                          autoFocus
-                          maxLength={80}
-                          onChange={(e) => setNameDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') saveEditName(campaign.id);
-                            if (e.key === 'Escape') setEditingNameId(null);
-                          }}
-                        />
-                        <button
-                          type="button"
-                          className="inline-pencil-btn"
-                          style={{ color: 'var(--success-text)' }}
-                          title="Save name"
-                          onClick={() => saveEditName(campaign.id)}
-                        >
-                          <Check size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="inline-pencil-btn"
-                          title="Cancel"
-                          onClick={() => setEditingNameId(null)}
-                        >
-                          <X size={14} />
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="cell-title-row">
-                        <span className="cell-title">{campaign.name}</span>
-                        {isAdmin && (
-                          <button
-                            type="button"
-                            className="inline-pencil-btn"
-                            title="Rename campaign"
-                            aria-label={`Edit name of ${campaign.name}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              startEditName(campaign);
-                            }}
-                          >
-                            <Pencil size={13} />
-                          </button>
-                        )}
-                      </div>
-                    )}
+                    <div className="cell-title-row">
+                      <span className="cell-title">{campaign.name}</span>
+                    </div>
                     <div className="cell-sub">
                       {formatDateTimeInZone(campaign.startDate, reportingTimezone)} –{' '}
                       {formatDateTimeInZone(campaign.endDate, reportingTimezone)}
@@ -364,162 +224,32 @@ export function CampaignsTable({
 
                   {/* Campaign Code column */}
                   <td onClick={(e) => e.stopPropagation()}>
-                    {editingCodeId === campaign.id ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        <div className="inline-edit-wrap" style={{ marginBottom: 0 }}>
-                          <input
-                            type="text"
-                            className="inline-edit-input"
-                            style={{
-                              minWidth: 112,
-                              width: 126,
-                              fontFamily: 'ui-monospace, monospace',
-                            }}
-                            value={codeDraft}
-                            autoFocus
-                            maxLength={24}
-                            onChange={(e) => {
-                              setCodeDraft(e.target.value.toUpperCase());
-                              setCodeError('');
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') saveEditCode(campaign.id);
-                              if (e.key === 'Escape') setEditingCodeId(null);
-                            }}
-                          />
-                          <button
-                            type="button"
-                            className="inline-pencil-btn"
-                            style={{ color: 'var(--success-text)' }}
-                            title="Save code"
-                            onClick={() => saveEditCode(campaign.id)}
-                          >
-                            <Check size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="inline-pencil-btn"
-                            title="Cancel"
-                            onClick={() => setEditingCodeId(null)}
-                          >
-                            <X size={14} />
-                          </button>
-                        </div>
-                        {codeError && <span className="field-error">{codeError}</span>}
-                      </div>
-                    ) : (
-                      <div className="cell-title-row" style={{ marginBottom: 0 }}>
-                        <span className="code-chip">{campaign.code}</span>
-                        <button
-                          type="button"
-                          className="inline-pencil-btn"
-                          title="Copy campaign code"
-                          aria-label={`Copy code ${campaign.code}`}
-                          onClick={() => copyCode(campaign)}
-                        >
-                          {copiedId === campaign.id ? (
-                            <Check size={13} style={{ color: 'var(--success-text)' }} />
-                          ) : (
-                            <Copy size={12.5} />
-                          )}
-                        </button>
-                        {isAdmin && (
-                          <button
-                            type="button"
-                            className="inline-pencil-btn"
-                            title="Edit campaign code"
-                            aria-label={`Edit code of ${campaign.name}`}
-                            onClick={() => startEditCode(campaign)}
-                          >
-                            <Pencil size={12.5} />
-                          </button>
+                    <div className="cell-title-row" style={{ marginBottom: 0 }}>
+                      <span className="code-chip">{campaign.code}</span>
+                      <button
+                        type="button"
+                        className="inline-pencil-btn"
+                        title="Copy campaign code"
+                        aria-label={`Copy code ${campaign.code}`}
+                        onClick={() => copyCode(campaign)}
+                      >
+                        {copiedId === campaign.id ? (
+                          <Check size={13} style={{ color: 'var(--success-text)' }} />
+                        ) : (
+                          <Copy size={12.5} />
                         )}
-                      </div>
-                    )}
+                      </button>
+                    </div>
                   </td>
 
                   {/* Signup Credits column */}
                   <td>
-                    {editingRewardId === campaign.id ? (
-                      <div
-                        className="inline-reward-editor"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div>
-                          <label className="inline-mini-label">Credits on Signup</label>
-                          <input
-                            type="number"
-                            min={0}
-                            className="input"
-                            value={creditsDraft}
-                            autoFocus
-                            onChange={(e) => setCreditsDraft(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') saveEditReward(campaign.id);
-                              if (e.key === 'Escape') setEditingRewardId(null);
-                            }}
-                          />
-                        </div>
-                        <div>
-                          <label className="inline-mini-label">Validity</label>
-                          <select
-                            className="select"
-                            value={validityDraft}
-                            onChange={(e) => setValidityDraft(e.target.value)}
-                          >
-                            {VALIDITY_OPTIONS.map((opt) => (
-                              <option
-                                key={opt.value === null ? 'none' : opt.value}
-                                value={opt.value === null ? 'none' : String(opt.value)}
-                              >
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="inline-editor-actions">
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            style={{ height: 26, padding: '0 8px' }}
-                            onClick={() => setEditingRewardId(null)}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            style={{ height: 26, padding: '0 10px' }}
-                            onClick={() => saveEditReward(campaign.id)}
-                          >
-                            Save
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="cell-title-row">
-                          <span className="cell-title">
-                            {formatCredits(campaign.signupCredits)} credits
-                          </span>
-                          {isAdmin && (
-                            <button
-                              type="button"
-                              className="inline-pencil-btn"
-                              title="Edit signup credits"
-                              aria-label={`Edit signup credits for ${campaign.name}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                startEditReward(campaign);
-                              }}
-                            >
-                              <Pencil size={13} />
-                            </button>
-                          )}
-                        </div>
-                        <div className="cell-sub">{formatValidity(campaign.validityDays)}</div>
-                      </>
-                    )}
+                    <div className="cell-title-row">
+                      <span className="cell-title">
+                        {formatCredits(campaign.signupCredits)} credits
+                      </span>
+                    </div>
+                    <div className="cell-sub">{formatValidity(campaign.validityDays)}</div>
                   </td>
 
                   {/* Budget column */}
@@ -606,7 +336,7 @@ export function CampaignsTable({
                     </div>
                   </td>
 
-                  {/* Actions column */}
+                  {/* Actions column — single Edit button here */}
                   <td onClick={(e) => e.stopPropagation()}>
                     <div className="actions-cell">
                       <button
@@ -662,18 +392,6 @@ export function CampaignsTable({
 
                           {isAdmin && (
                             <>
-                              <button
-                                type="button"
-                                className="popover-item"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  onSelectRow(campaign.id, true);
-                                }}
-                              >
-                                <Pencil size={14} />
-                                <span>Edit Campaign</span>
-                              </button>
                               <button
                                 type="button"
                                 className="popover-item"

@@ -20,7 +20,6 @@ import {
 } from './utils/storage';
 import {
   formatCredits,
-  formatValidity,
   generateId,
   getPeriodBounds,
   getReferenceNow,
@@ -220,95 +219,6 @@ export default function App() {
     setSelectedCampaignId(newCampaign.id);
     setDrawerEditMode(false);
     pushToast(`Created "${newCampaign.name}" (${newCampaign.code})`);
-  };
-
-  const handleInlineUpdateName = (id: string, name: string) => {
-    const ts = nowIso();
-    setData((prev) => ({
-      ...prev,
-      campaigns: prev.campaigns.map((c) => {
-        if (c.id !== id || c.name === name) return c;
-        return {
-          ...c,
-          name,
-          updatedAt: ts,
-          activity: [
-            {
-              id: generateId('act'),
-              timestamp: ts,
-              actor: 'Sathvik G',
-              action: `Renamed campaign to "${name}"`,
-            },
-            ...c.activity,
-          ],
-        };
-      }),
-      reviews: prev.reviews.map((r) =>
-        r.campaignId === id ? { ...r, campaignName: name } : r
-      ),
-      emails: prev.emails.map((e) =>
-        e.campaignId === id ? { ...e, campaignName: name } : e
-      ),
-    }));
-    pushToast(`Renamed campaign to "${name}"`);
-  };
-
-  const handleInlineUpdateCode = (id: string, code: string) => {
-    const ts = nowIso();
-    setData((prev) => ({
-      ...prev,
-      campaigns: prev.campaigns.map((c) => {
-        if (c.id !== id || c.code === code) return c;
-        return {
-          ...c,
-          code,
-          updatedAt: ts,
-          activity: [
-            {
-              id: generateId('act'),
-              timestamp: ts,
-              actor: 'Sathvik G',
-              action: `Updated campaign code to ${code}`,
-            },
-            ...c.activity,
-          ],
-        };
-      }),
-      reviews: prev.reviews.map((r) =>
-        r.campaignId === id ? { ...r, campaignCode: code } : r
-      ),
-    }));
-    pushToast(`Updated campaign code to ${code}`);
-  };
-
-  const handleInlineUpdateReward = (
-    id: string,
-    signupCredits: number,
-    validityDays: number | null
-  ) => {
-    const ts = nowIso();
-    setData((prev) => ({
-      ...prev,
-      campaigns: prev.campaigns.map((c) => {
-        if (c.id !== id) return c;
-        return {
-          ...c,
-          signupCredits,
-          validityDays,
-          updatedAt: ts,
-          activity: [
-            {
-              id: generateId('act'),
-              timestamp: ts,
-              actor: 'Sathvik G',
-              action: `Updated signup reward to ${formatCredits(signupCredits)} credits (${formatValidity(validityDays)})`,
-            },
-            ...c.activity,
-          ],
-        };
-      }),
-    }));
-    pushToast('Signup credits updated');
   };
 
   const handleSaveCampaignDetails = (
@@ -744,15 +654,11 @@ export default function App() {
             {activeTab === 'campaigns' && (
               <CampaignsTable
                 campaigns={filteredCampaigns}
-                allCodes={allCodes}
                 reportingTimezone={filters.timezone}
                 selectedId={selectedCampaignId}
                 isAdmin={isAdmin}
                 hasActiveFilters={hasActiveFilters}
                 onSelectRow={handleSelectRow}
-                onInlineUpdateName={handleInlineUpdateName}
-                onInlineUpdateCode={handleInlineUpdateCode}
-                onInlineUpdateReward={handleInlineUpdateReward}
                 onChangeStatus={handleChangeStatus}
                 onShare={setShareCampaign}
                 onCopiedCode={(code) => pushToast(`Copied code ${code}`)}
