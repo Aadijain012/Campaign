@@ -95,7 +95,7 @@ export function ReviewsTab({ reviews, isAdmin, onApprove, onReject }: ReviewsTab
                   <th>User Signup</th>
                   <th>Campaign & Code</th>
                   <th>Flag Reason</th>
-                  <th>Reserved Credits</th>
+                  <th>Credits</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>

@@ -140,8 +140,8 @@ export function FilterBar({
       )}
 
       <p className="filter-note">
-        Awarded credits and results follow the selected dates. Budgets, reservations and pending
-        reviews cover the full campaign.
+        Awarded credits and results follow the selected dates. Budgets and pending reviews cover the
+        full campaign.
       </p>
     </div>
   );

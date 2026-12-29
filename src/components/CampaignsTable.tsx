@@ -194,13 +194,6 @@ export function CampaignsTable({
                 campaign.totalBudget > 0
                   ? Math.min(100, (campaign.awardedCredits / campaign.totalBudget) * 100)
                   : 0;
-              const reservedPct =
-                campaign.totalBudget > 0
-                  ? Math.min(
-                      Math.max(0, 100 - awardedPct),
-                      (campaign.reservedCredits / campaign.totalBudget) * 100
-                    )
-                  : 0;
               const statusClass = campaign.status.toLowerCase();
 
               return (
@@ -260,21 +253,14 @@ export function CampaignsTable({
                     </div>
                     <div
                       className="progress-track"
-                      title={`Awarded: ${formatCredits(campaign.awardedCredits)} | Reserved: ${formatCredits(campaign.reservedCredits)} | Remaining: ${formatCredits(remaining)}`}
+                      title={`Awarded: ${formatCredits(campaign.awardedCredits)} | Remaining: ${formatCredits(remaining)}`}
                     >
                       <div
                         className={`progress-fill ${statusClass}`}
                         style={{ width: `${awardedPct}%` }}
                       />
-                      {reservedPct > 0 && (
-                        <div
-                          className="progress-fill-reserved"
-                          style={{ width: `${reservedPct}%` }}
-                        />
-                      )}
                     </div>
                     <div className="budget-meta">
-                      {formatCredits(campaign.reservedCredits)} reserved ·{' '}
                       {formatCredits(remaining)} remaining
                     </div>
                   </td>

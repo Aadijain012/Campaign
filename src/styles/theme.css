@@ -571,7 +571,7 @@ button:disabled {
 /* KPI Grid */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 24px;
 }
@@ -1048,12 +1048,6 @@ button:disabled {
 
 .progress-fill.draft {
   background: #64748b;
-}
-
-.progress-fill-reserved {
-  height: 100%;
-  background: rgba(251, 191, 36, 0.55);
-  transition: width 0.3s ease;
 }
 
 .budget-meta {
@@ -1782,7 +1776,7 @@ button:disabled {
     display: none;
   }
   .kpi-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
     gap: 10px;
   }
   .kpi-value {

@@ -45,7 +45,6 @@ export interface Campaign {
   validityDays: number | null; // null => No expiration
   totalBudget: number;
   awardedCredits: number;
-  reservedCredits: number;
   startDate: string; // ISO timestamp
   endDate: string; // ISO timestamp
   timezone: string;

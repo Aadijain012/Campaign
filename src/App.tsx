@@ -145,9 +145,8 @@ export default function App() {
       if (bounds.end && ts > bounds.end.getTime()) return sum;
       return sum + ev.amount;
     }, 0);
-    const reservedCredits = data.campaigns.reduce((sum, c) => sum + c.reservedCredits, 0);
     const needsReviewCount = data.reviews.filter((r) => r.status === 'pending').length;
-    return { activeCount, creditsAwardedInPeriod, reservedCredits, needsReviewCount };
+    return { activeCount, creditsAwardedInPeriod, needsReviewCount };
   }, [data, filters.period, filters.customStart, filters.customEnd]);
 
   const nowIso = () => getReferenceNow().toISOString();
@@ -198,7 +197,6 @@ export default function App() {
       id: generateId('camp'),
       ...payload,
       awardedCredits: 0,
-      reservedCredits: 0,
       createdAt: ts,
       updatedAt: ts,
       activity: [
@@ -324,7 +322,6 @@ export default function App() {
       code: copyCode,
       status: 'Draft',
       awardedCredits: 0,
-      reservedCredits: 0,
       createdAt: ts,
       updatedAt: ts,
       activity: [
@@ -430,17 +427,21 @@ export default function App() {
       ),
       campaigns: prev.campaigns.map((c) => {
         if (c.id !== rev.campaignId) return c;
+        const nextAwarded = c.awardedCredits + rev.creditsAtStake;
+        const reachedCap = nextAwarded >= c.totalBudget;
         return {
           ...c,
-          awardedCredits: c.awardedCredits + rev.creditsAtStake,
-          reservedCredits: Math.max(0, c.reservedCredits - rev.creditsAtStake),
+          awardedCredits: nextAwarded,
+          status: reachedCap ? 'Completed' : c.status,
           updatedAt: ts,
           activity: [
             {
               id: generateId('act'),
               timestamp: ts,
               actor: 'Sathvik G',
-              action: `Approved signup for ${rev.userName} (${rev.campaignCode}, +${formatCredits(rev.creditsAtStake)} credits)`,
+              action: `Approved signup for ${rev.userName} (${rev.campaignCode}, +${formatCredits(rev.creditsAtStake)} credits)${
+                reachedCap ? ' · Budget cap reached' : ''
+              }`,
             },
             ...c.activity,
           ],
@@ -470,21 +471,20 @@ export default function App() {
         if (c.id !== rev.campaignId) return c;
         return {
           ...c,
-          reservedCredits: Math.max(0, c.reservedCredits - rev.creditsAtStake),
           updatedAt: ts,
           activity: [
             {
               id: generateId('act'),
               timestamp: ts,
               actor: 'Sathvik G',
-              action: `Rejected signup for ${rev.userName} · released ${formatCredits(rev.creditsAtStake)} reserved credits`,
+              action: `Rejected signup for ${rev.userName} (${formatCredits(rev.creditsAtStake)} credits not awarded)`,
             },
             ...c.activity,
           ],
         };
       }),
     }));
-    pushToast(`Rejected review · released ${formatCredits(rev.creditsAtStake)} reserved credits`, 'info');
+    pushToast(`Rejected review for ${rev.userName}`, 'info');
   };
 
   const handleResendEmail = (emailId: string) => {
@@ -591,7 +591,6 @@ export default function App() {
             <KpiCards
               activeCount={kpis.activeCount}
               creditsAwardedInPeriod={kpis.creditsAwardedInPeriod}
-              reservedCredits={kpis.reservedCredits}
               needsReviewCount={kpis.needsReviewCount}
               onClickActive={() => {
                 setActiveTab('campaigns');

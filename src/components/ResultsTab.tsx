@@ -93,7 +93,6 @@ export function ResultsTab({
       `Awarded (${bounds.label})`,
       `Signups (${bounds.label})`,
       'All-Time Awarded',
-      'Reserved',
       'Total Budget',
       'Utilization %',
     ];
@@ -105,7 +104,6 @@ export function ResultsTab({
       item.periodCredits,
       item.periodSignups,
       item.campaign.awardedCredits,
-      item.campaign.reservedCredits,
       item.campaign.totalBudget,
       item.utilization.toFixed(1),
     ]);

@@ -3,7 +3,6 @@ import { formatCredits } from '../utils/format';
 interface KpiCardsProps {
   activeCount: number;
   creditsAwardedInPeriod: number;
-  reservedCredits: number;
   needsReviewCount: number;
   onClickActive: () => void;
   onClickAwarded: () => void;
@@ -13,7 +12,6 @@ interface KpiCardsProps {
 export function KpiCards({
   activeCount,
   creditsAwardedInPeriod,
-  reservedCredits,
   needsReviewCount,
   onClickActive,
   onClickAwarded,
@@ -43,11 +41,6 @@ export function KpiCards({
       >
         <div className="kpi-label">Credits awarded</div>
         <div className="kpi-value">{formatCredits(creditsAwardedInPeriod)}</div>
-      </div>
-
-      <div className="kpi-card">
-        <div className="kpi-label">Reserved credits</div>
-        <div className="kpi-value">{formatCredits(reservedCredits)}</div>
       </div>
 
       <div

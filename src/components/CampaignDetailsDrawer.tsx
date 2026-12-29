@@ -107,10 +107,6 @@ export function CampaignDetailsDrawer({
     ? Math.max(0, parsedSignupCredits)
     : 0;
   const remainingCredits = Math.max(0, liveBudget - campaign.awardedCredits);
-  const unreservedCredits = Math.max(
-    0,
-    liveBudget - campaign.awardedCredits - campaign.reservedCredits
-  );
   const remainingSignups = liveCredits > 0 ? Math.floor(remainingCredits / liveCredits) : 0;
 
   const cleanedCode = draft.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
@@ -209,10 +205,6 @@ export function CampaignDetailsDrawer({
   const statusClass = campaign.status.toLowerCase();
   const awardedPct =
     liveBudget > 0 ? Math.min(100, (campaign.awardedCredits / liveBudget) * 100) : 0;
-  const reservedPct =
-    liveBudget > 0
-      ? Math.min(Math.max(0, 100 - awardedPct), (campaign.reservedCredits / liveBudget) * 100)
-      : 0;
 
   const statusAction =
     campaign.status === 'Active'
@@ -469,9 +461,9 @@ export function CampaignDetailsDrawer({
               </div>
 
               <div className="field-group">
-                <span className="field-label">Reserved</span>
+                <span className="field-label">Awarded</span>
                 <div className="field-static">
-                  {formatCredits(campaign.reservedCredits)} credits
+                  {formatCredits(campaign.awardedCredits)} credits
                 </div>
               </div>
             </div>
@@ -486,23 +478,10 @@ export function CampaignDetailsDrawer({
                   className={`progress-fill ${statusClass}`}
                   style={{ width: `${awardedPct}%` }}
                 />
-                {reservedPct > 0 && (
-                  <div
-                    className="progress-fill-reserved"
-                    style={{ width: `${reservedPct}%` }}
-                  />
-                )}
               </div>
               <span className="field-hint">
-                Awarded: {formatCredits(campaign.awardedCredits)} · Unreserved:{' '}
-                {formatCredits(unreservedCredits)} · ~{formatCredits(remainingSignups)} signups left
+                ~{formatCredits(remainingSignups)} signups remaining in budget
               </span>
-              {liveBudget < campaign.awardedCredits + campaign.reservedCredits &&
-                !errors.budget && (
-                  <span className="field-warning">
-                    Budget cap is below awarded + reserved credits.
-                  </span>
-                )}
             </div>
           </div>
 

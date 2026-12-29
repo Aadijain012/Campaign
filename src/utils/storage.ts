@@ -12,7 +12,7 @@ import {
   SEED_REVIEWS,
 } from '../data/seedData';
 
-const STORAGE_KEY = 'campaigns_admin_panel_v2';
+const STORAGE_KEY = 'campaigns_admin_panel_v3';
 const THEME_KEY = 'campaigns_admin_theme_v1';
 
 export interface PersistedState {
