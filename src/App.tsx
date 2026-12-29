@@ -177,12 +177,16 @@ export default function App() {
     setDrawerEditMode(editMode);
   };
 
+  const allCodes = useMemo(
+    () => data.campaigns.map((c) => ({ id: c.id, code: c.code })),
+    [data.campaigns]
+  );
+
   const handleCreateCampaign = (payload: {
     name: string;
     code: string;
     description: string;
-    inviterCredits: number;
-    friendCredits: number;
+    signupCredits: number;
     validityDays: number | null;
     totalBudget: number;
     startDate: string;
@@ -203,7 +207,7 @@ export default function App() {
           id: generateId('act'),
           timestamp: ts,
           actor: 'Sathvik G',
-          action: `Created campaign (${formatCredits(payload.inviterCredits)} inviter + ${formatCredits(payload.friendCredits)} friend)`,
+          action: `Created code ${payload.code} (${formatCredits(payload.signupCredits)} credits on signup)`,
         },
       ],
     };
@@ -215,7 +219,7 @@ export default function App() {
     setActiveTab('campaigns');
     setSelectedCampaignId(newCampaign.id);
     setDrawerEditMode(false);
-    pushToast(`Created "${newCampaign.name}"`);
+    pushToast(`Created "${newCampaign.name}" (${newCampaign.code})`);
   };
 
   const handleInlineUpdateName = (id: string, name: string) => {
@@ -249,10 +253,37 @@ export default function App() {
     pushToast(`Renamed campaign to "${name}"`);
   };
 
+  const handleInlineUpdateCode = (id: string, code: string) => {
+    const ts = nowIso();
+    setData((prev) => ({
+      ...prev,
+      campaigns: prev.campaigns.map((c) => {
+        if (c.id !== id || c.code === code) return c;
+        return {
+          ...c,
+          code,
+          updatedAt: ts,
+          activity: [
+            {
+              id: generateId('act'),
+              timestamp: ts,
+              actor: 'Sathvik G',
+              action: `Updated campaign code to ${code}`,
+            },
+            ...c.activity,
+          ],
+        };
+      }),
+      reviews: prev.reviews.map((r) =>
+        r.campaignId === id ? { ...r, campaignCode: code } : r
+      ),
+    }));
+    pushToast(`Updated campaign code to ${code}`);
+  };
+
   const handleInlineUpdateReward = (
     id: string,
-    inviterCredits: number,
-    friendCredits: number,
+    signupCredits: number,
     validityDays: number | null
   ) => {
     const ts = nowIso();
@@ -262,8 +293,7 @@ export default function App() {
         if (c.id !== id) return c;
         return {
           ...c,
-          inviterCredits,
-          friendCredits,
+          signupCredits,
           validityDays,
           updatedAt: ts,
           activity: [
@@ -271,14 +301,14 @@ export default function App() {
               id: generateId('act'),
               timestamp: ts,
               actor: 'Sathvik G',
-              action: `Updated reward to ${formatCredits(inviterCredits)} inviter + ${formatCredits(friendCredits)} friend (${formatValidity(validityDays)})`,
+              action: `Updated signup reward to ${formatCredits(signupCredits)} credits (${formatValidity(validityDays)})`,
             },
             ...c.activity,
           ],
         };
       }),
     }));
-    pushToast('Reward credits updated');
+    pushToast('Signup credits updated');
   };
 
   const handleSaveCampaignDetails = (
@@ -287,8 +317,7 @@ export default function App() {
       name: string;
       code: string;
       description: string;
-      inviterCredits: number;
-      friendCredits: number;
+      signupCredits: number;
       validityDays: number | null;
       totalBudget: number;
       startDate: string;
@@ -303,9 +332,8 @@ export default function App() {
         if (c.id !== id) return c;
         const changes: string[] = [];
         if (c.name !== updates.name) changes.push('name');
-        if (c.inviterCredits !== updates.inviterCredits || c.friendCredits !== updates.friendCredits) {
-          changes.push('reward credits');
-        }
+        if (c.code !== updates.code) changes.push('campaign code');
+        if (c.signupCredits !== updates.signupCredits) changes.push('signup credits');
         if (c.totalBudget !== updates.totalBudget) changes.push('budget cap');
         if (c.validityDays !== updates.validityDays) changes.push('validity');
         if (c.startDate !== updates.startDate || c.endDate !== updates.endDate || c.timezone !== updates.timezone) {
@@ -331,7 +359,9 @@ export default function App() {
         };
       }),
       reviews: prev.reviews.map((r) =>
-        r.campaignId === id ? { ...r, campaignName: updates.name } : r
+        r.campaignId === id
+          ? { ...r, campaignName: updates.name, campaignCode: updates.code }
+          : r
       ),
       emails: prev.emails.map((e) =>
         e.campaignId === id ? { ...e, campaignName: updates.name } : e
@@ -371,11 +401,17 @@ export default function App() {
     const source = data.campaigns.find((c) => c.id === id);
     if (!source) return;
     const ts = nowIso();
+    let copyCode = `${source.code}2`.slice(0, 24);
+    let suffix = 2;
+    while (data.campaigns.some((c) => c.code.toUpperCase() === copyCode.toUpperCase())) {
+      suffix += 1;
+      copyCode = `${source.code.slice(0, 20)}${suffix}`;
+    }
     const copy: Campaign = {
       ...structuredClone(source),
       id: generateId('camp'),
       name: `${source.name} (Copy)`,
-      code: `${source.code}COPY`,
+      code: copyCode,
       status: 'Draft',
       awardedCredits: 0,
       reservedCredits: 0,
@@ -386,7 +422,7 @@ export default function App() {
           id: generateId('act'),
           timestamp: ts,
           actor: 'Sathvik G',
-          action: `Duplicated from "${source.name}"`,
+          action: `Duplicated from "${source.name}" (${source.code})`,
         },
       ],
     };
@@ -396,23 +432,22 @@ export default function App() {
     pushToast(`Duplicated "${source.name}" as Draft`);
   };
 
-  const handleSimulateAward = (id: string) => {
+  const handleSimulateSignup = (id: string) => {
     const target = data.campaigns.find((c) => c.id === id);
     if (!target) return;
-    const reward = target.inviterCredits + target.friendCredits;
     const remaining = target.totalBudget - target.awardedCredits;
     if (remaining <= 0) {
       pushToast(`"${target.name}" has reached its full budget cap`, 'warning');
       return;
     }
-    const awardAmount = Math.min(reward, remaining);
+    const awardAmount = Math.min(target.signupCredits, remaining);
     const ts = nowIso();
     const newEvent: AwardEvent = {
       id: generateId('ev'),
       campaignId: target.id,
       date: ts,
       amount: awardAmount,
-      referrals: 1,
+      signups: 1,
     };
     setData((prev) => ({
       ...prev,
@@ -431,7 +466,7 @@ export default function App() {
               id: generateId('act'),
               timestamp: ts,
               actor: 'Sathvik G',
-              action: `Recorded 1 referral (+${formatCredits(awardAmount)} credits)${
+              action: `Recorded 1 signup using ${c.code} (+${formatCredits(awardAmount)} credits)${
                 reachedCap ? ' · Budget cap reached' : ''
               }`,
             },
@@ -440,7 +475,7 @@ export default function App() {
         };
       }),
     }));
-    pushToast(`Recorded +${formatCredits(awardAmount)} credits on "${target.name}"`);
+    pushToast(`Recorded +${formatCredits(awardAmount)} credits via ${target.code}`);
   };
 
   const handleDeleteConfirm = () => {
@@ -468,7 +503,7 @@ export default function App() {
       campaignId: rev.campaignId,
       date: ts,
       amount: rev.creditsAtStake,
-      referrals: 1,
+      signups: 1,
     };
     setData((prev) => ({
       ...prev,
@@ -495,7 +530,7 @@ export default function App() {
               id: generateId('act'),
               timestamp: ts,
               actor: 'Sathvik G',
-              action: `Approved review for ${rev.inviterName} → ${rev.friendName} (+${formatCredits(rev.creditsAtStake)} credits)`,
+              action: `Approved signup for ${rev.userName} (${rev.campaignCode}, +${formatCredits(rev.creditsAtStake)} credits)`,
             },
             ...c.activity,
           ],
@@ -532,7 +567,7 @@ export default function App() {
               id: generateId('act'),
               timestamp: ts,
               actor: 'Sathvik G',
-              action: `Rejected review for ${rev.inviterName} · released ${formatCredits(rev.creditsAtStake)} reserved credits`,
+              action: `Rejected signup for ${rev.userName} · released ${formatCredits(rev.creditsAtStake)} reserved credits`,
             },
             ...c.activity,
           ],
@@ -615,7 +650,7 @@ export default function App() {
                 <div className="page-eyebrow">Growth</div>
                 <h1 className="page-title">Campaigns</h1>
                 <p className="page-subtitle">
-                  Plan rewards. Track results. Grow your community.
+                  Create campaign codes. Configure signup credits. Track results.
                 </p>
               </div>
 
@@ -709,17 +744,20 @@ export default function App() {
             {activeTab === 'campaigns' && (
               <CampaignsTable
                 campaigns={filteredCampaigns}
+                allCodes={allCodes}
                 reportingTimezone={filters.timezone}
                 selectedId={selectedCampaignId}
                 isAdmin={isAdmin}
                 hasActiveFilters={hasActiveFilters}
                 onSelectRow={handleSelectRow}
                 onInlineUpdateName={handleInlineUpdateName}
+                onInlineUpdateCode={handleInlineUpdateCode}
                 onInlineUpdateReward={handleInlineUpdateReward}
                 onChangeStatus={handleChangeStatus}
                 onShare={setShareCampaign}
+                onCopiedCode={(code) => pushToast(`Copied code ${code}`)}
                 onDuplicate={handleDuplicate}
-                onSimulateAward={handleSimulateAward}
+                onSimulateSignup={handleSimulateSignup}
                 onRequestDelete={setDeleteTarget}
                 onClearFilters={() => setFilters(DEFAULT_FILTERS)}
                 onOpenCreate={() => setCreateOpen(true)}
@@ -759,10 +797,12 @@ export default function App() {
           {selectedCampaign && (
             <CampaignDetailsDrawer
               campaign={selectedCampaign}
+              allCodes={allCodes}
               reportingTimezone={filters.timezone}
               initialEditMode={drawerEditMode}
               isAdmin={isAdmin}
               onClose={() => setSelectedCampaignId(null)}
+              onCopiedCode={(code) => pushToast(`Copied code ${code}`)}
               onSave={handleSaveCampaignDetails}
               onChangeStatus={handleChangeStatus}
               onShare={setShareCampaign}
@@ -774,6 +814,7 @@ export default function App() {
       {/* Modals */}
       {createOpen && (
         <CreateCampaignModal
+          existingCodes={allCodes.map((entry) => entry.code)}
           defaultTimezone={filters.timezone}
           onClose={() => setCreateOpen(false)}
           onCreate={handleCreateCampaign}

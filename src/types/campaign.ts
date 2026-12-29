@@ -26,7 +26,7 @@ export interface AwardEvent {
   campaignId: string;
   date: string; // ISO string
   amount: number;
-  referrals: number;
+  signups: number;
 }
 
 export interface ActivityLogEntry {
@@ -41,8 +41,7 @@ export interface Campaign {
   name: string;
   code: string;
   description: string;
-  inviterCredits: number;
-  friendCredits: number;
+  signupCredits: number;
   validityDays: number | null; // null => No expiration
   totalBudget: number;
   awardedCredits: number;
@@ -62,10 +61,9 @@ export interface ReviewItem {
   id: string;
   campaignId: string;
   campaignName: string;
-  inviterName: string;
-  inviterEmail: string;
-  friendName: string;
-  friendEmail: string;
+  campaignCode: string;
+  userName: string;
+  userEmail: string;
   creditsAtStake: number;
   reason: string;
   riskLevel: 'high' | 'medium' | 'low';
@@ -82,7 +80,7 @@ export interface EmailLogItem {
   campaignId: string;
   campaignName: string;
   recipient: string;
-  type: 'Invite Sent' | 'Reward Awarded' | 'Expiry Reminder' | 'Welcome Credit';
+  type: 'Code Shared' | 'Signup Bonus' | 'Expiry Reminder' | 'Welcome Credit';
   subject: string;
   status: EmailDeliveryStatus;
   sentAt: string;

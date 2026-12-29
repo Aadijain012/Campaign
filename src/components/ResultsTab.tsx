@@ -41,16 +41,16 @@ export function ResultsTab({
   }, [awardEvents, bounds, campaigns, filters.status]);
 
   const timelineBars = useMemo(() => {
-    const bucket = new Map<string, { label: string; sortKey: string; amount: number; referrals: number }>();
+    const bucket = new Map<string, { label: string; sortKey: string; amount: number; signups: number }>();
     for (const ev of periodEvents) {
       const dayKey = ev.date.slice(0, 10);
       const label = formatShortDate(ev.date, filters.timezone);
       const existing = bucket.get(dayKey);
       if (existing) {
         existing.amount += ev.amount;
-        existing.referrals += ev.referrals;
+        existing.signups += ev.signups;
       } else {
-        bucket.set(dayKey, { label, sortKey: dayKey, amount: ev.amount, referrals: ev.referrals });
+        bucket.set(dayKey, { label, sortKey: dayKey, amount: ev.amount, signups: ev.signups });
       }
     }
     return [...bucket.values()].sort((a, b) => a.sortKey.localeCompare(b.sortKey)).slice(-12);
@@ -59,22 +59,22 @@ export function ResultsTab({
   const maxBar = Math.max(1, ...timelineBars.map((b) => b.amount));
 
   const campaignBreakdown = useMemo(() => {
-    const totals = new Map<string, { credits: number; referrals: number }>();
+    const totals = new Map<string, { credits: number; signups: number }>();
     for (const ev of periodEvents) {
-      const prev = totals.get(ev.campaignId) ?? { credits: 0, referrals: 0 };
+      const prev = totals.get(ev.campaignId) ?? { credits: 0, signups: 0 };
       totals.set(ev.campaignId, {
         credits: prev.credits + ev.amount,
-        referrals: prev.referrals + ev.referrals,
+        signups: prev.signups + ev.signups,
       });
     }
     return campaigns
       .map((c) => {
-        const stat = totals.get(c.id) ?? { credits: 0, referrals: 0 };
+        const stat = totals.get(c.id) ?? { credits: 0, signups: 0 };
         const utilization = c.totalBudget > 0 ? (c.awardedCredits / c.totalBudget) * 100 : 0;
         return {
           campaign: c,
           periodCredits: stat.credits,
-          periodReferrals: stat.referrals,
+          periodSignups: stat.signups,
           utilization,
         };
       })
@@ -82,15 +82,16 @@ export function ResultsTab({
   }, [campaigns, periodEvents]);
 
   const totalPeriodCredits = periodEvents.reduce((sum, e) => sum + e.amount, 0);
-  const totalPeriodReferrals = periodEvents.reduce((sum, e) => sum + e.referrals, 0);
+  const totalPeriodSignups = periodEvents.reduce((sum, e) => sum + e.signups, 0);
 
   const exportCsv = () => {
     const header = [
       'Campaign',
-      'Code',
+      'Campaign Code',
+      'Credits Per Signup',
       'Status',
       `Awarded (${bounds.label})`,
-      `Referrals (${bounds.label})`,
+      `Signups (${bounds.label})`,
       'All-Time Awarded',
       'Reserved',
       'Total Budget',
@@ -99,9 +100,10 @@ export function ResultsTab({
     const rows = campaignBreakdown.map((item) => [
       `"${item.campaign.name.replace(/"/g, '""')}"`,
       item.campaign.code,
+      item.campaign.signupCredits,
       item.campaign.status,
       item.periodCredits,
-      item.periodReferrals,
+      item.periodSignups,
       item.campaign.awardedCredits,
       item.campaign.reservedCredits,
       item.campaign.totalBudget,
@@ -126,7 +128,7 @@ export function ResultsTab({
         <div>
           <span className="panel-sub">
             Showing results for <strong style={{ color: 'var(--text-primary)' }}>{bounds.label}</strong> ({filters.timezone}) ·{' '}
-            {formatCredits(totalPeriodCredits)} credits across {formatCredits(totalPeriodReferrals)} referrals
+            {formatCredits(totalPeriodCredits)} credits across {formatCredits(totalPeriodSignups)} signups
           </span>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={exportCsv}>
@@ -157,7 +159,7 @@ export function ResultsTab({
                     <div
                       className="bar-col"
                       key={bar.sortKey}
-                      title={`${bar.label}: ${formatCredits(bar.amount)} credits (${bar.referrals} referrals)`}
+                      title={`${bar.label}: ${formatCredits(bar.amount)} credits (${bar.signups} signups)`}
                     >
                       <span className="bar-value-label">
                         {bar.amount >= 1000 ? `${(bar.amount / 1000).toFixed(1)}k` : bar.amount}
@@ -218,13 +220,13 @@ export function ResultsTab({
               <tr>
                 <th>Campaign</th>
                 <th>Period Credits</th>
-                <th>Period Referrals</th>
+                <th>Period Signups</th>
                 <th>Lifetime Budget Used</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              {campaignBreakdown.map(({ campaign, periodCredits, periodReferrals, utilization }) => (
+              {campaignBreakdown.map(({ campaign, periodCredits, periodSignups, utilization }) => (
                 <tr key={campaign.id} onClick={() => onSelectCampaign(campaign.id)}>
                   <td>
                     <div className="cell-title">{campaign.name}</div>
@@ -236,7 +238,7 @@ export function ResultsTab({
                     {formatCredits(periodCredits)} credits
                   </td>
                   <td style={{ fontVariantNumeric: 'tabular-nums' }}>
-                    {formatCredits(periodReferrals)}
+                    {formatCredits(periodSignups)}
                   </td>
                   <td className="budget-cell">
                     <div className="budget-top">{utilization.toFixed(1)}% utilized</div>

@@ -28,22 +28,24 @@ type SortDir = 'asc' | 'desc';
 
 interface CampaignsTableProps {
   campaigns: Campaign[];
+  allCodes: Array<{ id: string; code: string }>;
   reportingTimezone: string;
   selectedId: string | null;
   isAdmin: boolean;
   hasActiveFilters: boolean;
   onSelectRow: (id: string, editMode?: boolean) => void;
   onInlineUpdateName: (id: string, name: string) => void;
+  onInlineUpdateCode: (id: string, code: string) => void;
   onInlineUpdateReward: (
     id: string,
-    inviterCredits: number,
-    friendCredits: number,
+    signupCredits: number,
     validityDays: number | null
   ) => void;
   onChangeStatus: (id: string, status: CampaignStatus) => void;
   onShare: (campaign: Campaign) => void;
+  onCopiedCode: (code: string) => void;
   onDuplicate: (id: string) => void;
-  onSimulateAward: (id: string) => void;
+  onSimulateSignup: (id: string) => void;
   onRequestDelete: (campaign: Campaign) => void;
   onClearFilters: () => void;
   onOpenCreate: () => void;
@@ -53,17 +55,20 @@ const ALL_STATUSES: CampaignStatus[] = ['Active', 'Draft', 'Paused', 'Completed'
 
 export function CampaignsTable({
   campaigns,
+  allCodes,
   reportingTimezone,
   selectedId,
   isAdmin,
   hasActiveFilters,
   onSelectRow,
   onInlineUpdateName,
+  onInlineUpdateCode,
   onInlineUpdateReward,
   onChangeStatus,
   onShare,
+  onCopiedCode,
   onDuplicate,
-  onSimulateAward,
+  onSimulateSignup,
   onRequestDelete,
   onClearFilters,
   onOpenCreate,
@@ -71,11 +76,15 @@ export function CampaignsTable({
   const [editingNameId, setEditingNameId] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState('');
 
+  const [editingCodeId, setEditingCodeId] = useState<string | null>(null);
+  const [codeDraft, setCodeDraft] = useState('');
+  const [codeError, setCodeError] = useState('');
+
   const [editingRewardId, setEditingRewardId] = useState<string | null>(null);
-  const [inviterDraft, setInviterDraft] = useState('0');
-  const [friendDraft, setFriendDraft] = useState('0');
+  const [creditsDraft, setCreditsDraft] = useState('0');
   const [validityDraft, setValidityDraft] = useState<string>('30');
 
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [openStatusId, setOpenStatusId] = useState<string | null>(null);
 
@@ -96,6 +105,7 @@ export function CampaignsTable({
         setOpenMenuId(null);
         setOpenStatusId(null);
         setEditingNameId(null);
+        setEditingCodeId(null);
         setEditingRewardId(null);
       }
     };
@@ -127,6 +137,7 @@ export function CampaignsTable({
   });
 
   const startEditName = (campaign: Campaign) => {
+    setEditingCodeId(null);
     setEditingRewardId(null);
     setOpenMenuId(null);
     setOpenStatusId(null);
@@ -141,22 +152,65 @@ export function CampaignsTable({
     setEditingNameId(null);
   };
 
+  const startEditCode = (campaign: Campaign) => {
+    setEditingNameId(null);
+    setEditingRewardId(null);
+    setOpenMenuId(null);
+    setOpenStatusId(null);
+    setEditingCodeId(campaign.id);
+    setCodeDraft(campaign.code);
+    setCodeError('');
+  };
+
+  const saveEditCode = (id: string) => {
+    const cleaned = codeDraft.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (cleaned.length < 3) {
+      setCodeError('Min 3 chars (A-Z, 0-9, -, _)');
+      return;
+    }
+    const duplicate = allCodes.some(
+      (entry) => entry.id !== id && entry.code.toUpperCase() === cleaned
+    );
+    if (duplicate) {
+      setCodeError('Code already in use');
+      return;
+    }
+    onInlineUpdateCode(id, cleaned);
+    setEditingCodeId(null);
+    setCodeError('');
+  };
+
   const startEditReward = (campaign: Campaign) => {
     setEditingNameId(null);
+    setEditingCodeId(null);
     setOpenMenuId(null);
     setOpenStatusId(null);
     setEditingRewardId(campaign.id);
-    setInviterDraft(String(campaign.inviterCredits));
-    setFriendDraft(String(campaign.friendCredits));
+    setCreditsDraft(String(campaign.signupCredits));
     setValidityDraft(campaign.validityDays === null ? 'none' : String(campaign.validityDays));
   };
 
   const saveEditReward = (id: string) => {
-    const inviter = Math.max(0, Math.round(Number(inviterDraft) || 0));
-    const friend = Math.max(0, Math.round(Number(friendDraft) || 0));
+    const credits = Math.max(0, Math.round(Number(creditsDraft) || 0));
     const validityDays = validityDraft === 'none' ? null : Number(validityDraft);
-    onInlineUpdateReward(id, inviter, friend, validityDays);
+    onInlineUpdateReward(id, credits, validityDays);
     setEditingRewardId(null);
+  };
+
+  const copyCode = async (campaign: Campaign) => {
+    try {
+      await navigator.clipboard.writeText(campaign.code);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = campaign.code;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedId(campaign.id);
+    onCopiedCode(campaign.code);
+    setTimeout(() => setCopiedId(null), 1500);
   };
 
   if (campaigns.length === 0) {
@@ -172,7 +226,7 @@ export function CampaignsTable({
           <p className="empty-sub">
             {hasActiveFilters
               ? 'Try adjusting your search query, status filter, or clearing active filters to view all campaigns.'
-              : 'Create your first referral or bonus campaign to configure inviter and friend credits.'}
+              : 'Create your first campaign code and configure how many credits users receive on signup.'}
           </p>
           <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
             {hasActiveFilters && (
@@ -203,7 +257,8 @@ export function CampaignsTable({
                   <ArrowUpDown size={12} style={{ opacity: sortKey === 'name' ? 1 : 0.45 }} />
                 </span>
               </th>
-              <th>Reward (Credits)</th>
+              <th>Campaign Code</th>
+              <th>Signup Credits</th>
               <th className="sortable" onClick={() => toggleSort('budget')}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                   Budget
@@ -307,43 +362,103 @@ export function CampaignsTable({
                     <div className="cell-sub">{reportingTimezone}</div>
                   </td>
 
-                  {/* Reward column */}
+                  {/* Campaign Code column */}
+                  <td onClick={(e) => e.stopPropagation()}>
+                    {editingCodeId === campaign.id ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <div className="inline-edit-wrap" style={{ marginBottom: 0 }}>
+                          <input
+                            type="text"
+                            className="inline-edit-input"
+                            style={{
+                              minWidth: 112,
+                              width: 126,
+                              fontFamily: 'ui-monospace, monospace',
+                            }}
+                            value={codeDraft}
+                            autoFocus
+                            maxLength={24}
+                            onChange={(e) => {
+                              setCodeDraft(e.target.value.toUpperCase());
+                              setCodeError('');
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') saveEditCode(campaign.id);
+                              if (e.key === 'Escape') setEditingCodeId(null);
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="inline-pencil-btn"
+                            style={{ color: 'var(--success-text)' }}
+                            title="Save code"
+                            onClick={() => saveEditCode(campaign.id)}
+                          >
+                            <Check size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="inline-pencil-btn"
+                            title="Cancel"
+                            onClick={() => setEditingCodeId(null)}
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                        {codeError && <span className="field-error">{codeError}</span>}
+                      </div>
+                    ) : (
+                      <div className="cell-title-row" style={{ marginBottom: 0 }}>
+                        <span className="code-chip">{campaign.code}</span>
+                        <button
+                          type="button"
+                          className="inline-pencil-btn"
+                          title="Copy campaign code"
+                          aria-label={`Copy code ${campaign.code}`}
+                          onClick={() => copyCode(campaign)}
+                        >
+                          {copiedId === campaign.id ? (
+                            <Check size={13} style={{ color: 'var(--success-text)' }} />
+                          ) : (
+                            <Copy size={12.5} />
+                          )}
+                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            className="inline-pencil-btn"
+                            title="Edit campaign code"
+                            aria-label={`Edit code of ${campaign.name}`}
+                            onClick={() => startEditCode(campaign)}
+                          >
+                            <Pencil size={12.5} />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </td>
+
+                  {/* Signup Credits column */}
                   <td>
                     {editingRewardId === campaign.id ? (
                       <div
                         className="inline-reward-editor"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="inline-reward-grid">
-                          <div>
-                            <label className="inline-mini-label">Inviter</label>
-                            <input
-                              type="number"
-                              min={0}
-                              className="input"
-                              value={inviterDraft}
-                              autoFocus
-                              onChange={(e) => setInviterDraft(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') saveEditReward(campaign.id);
-                                if (e.key === 'Escape') setEditingRewardId(null);
-                              }}
-                            />
-                          </div>
-                          <div>
-                            <label className="inline-mini-label">Friend</label>
-                            <input
-                              type="number"
-                              min={0}
-                              className="input"
-                              value={friendDraft}
-                              onChange={(e) => setFriendDraft(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') saveEditReward(campaign.id);
-                                if (e.key === 'Escape') setEditingRewardId(null);
-                              }}
-                            />
-                          </div>
+                        <div>
+                          <label className="inline-mini-label">Credits on Signup</label>
+                          <input
+                            type="number"
+                            min={0}
+                            className="input"
+                            value={creditsDraft}
+                            autoFocus
+                            onChange={(e) => setCreditsDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') saveEditReward(campaign.id);
+                              if (e.key === 'Escape') setEditingRewardId(null);
+                            }}
+                          />
                         </div>
                         <div>
                           <label className="inline-mini-label">Validity</label>
@@ -385,15 +500,14 @@ export function CampaignsTable({
                       <>
                         <div className="cell-title-row">
                           <span className="cell-title">
-                            {formatCredits(campaign.inviterCredits)} inviter +{' '}
-                            {formatCredits(campaign.friendCredits)} friend
+                            {formatCredits(campaign.signupCredits)} credits
                           </span>
                           {isAdmin && (
                             <button
                               type="button"
                               className="inline-pencil-btn"
-                              title="Edit reward credits"
-                              aria-label={`Edit reward for ${campaign.name}`}
+                              title="Edit signup credits"
+                              aria-label={`Edit signup credits for ${campaign.name}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 startEditReward(campaign);
@@ -578,16 +692,12 @@ export function CampaignsTable({
                                 role="menuitem"
                                 onClick={() => {
                                   setOpenMenuId(null);
-                                  onSimulateAward(campaign.id);
+                                  onSimulateSignup(campaign.id);
                                 }}
                               >
                                 <PlusCircle size={14} />
                                 <span>
-                                  Record 1 Referral (+
-                                  {formatCredits(
-                                    campaign.inviterCredits + campaign.friendCredits
-                                  )}
-                                  )
+                                  Record 1 Signup (+{formatCredits(campaign.signupCredits)})
                                 </span>
                               </button>
                               <div className="popover-divider" />

@@ -11,13 +11,13 @@ export const TIMEZONES = [
 ] as const;
 
 export const VALIDITY_OPTIONS: Array<{ value: number | null; label: string }> = [
-  { value: 7, label: '7 days after award' },
-  { value: 14, label: '14 days after award' },
-  { value: 30, label: '30 days after award' },
-  { value: 45, label: '45 days after award' },
-  { value: 60, label: '60 days after award' },
-  { value: 90, label: '90 days after award' },
-  { value: 180, label: '180 days after award' },
+  { value: 7, label: '7 days after signup' },
+  { value: 14, label: '14 days after signup' },
+  { value: 30, label: '30 days after signup' },
+  { value: 45, label: '45 days after signup' },
+  { value: 60, label: '60 days after signup' },
+  { value: 90, label: '90 days after signup' },
+  { value: 180, label: '180 days after signup' },
   { value: null, label: 'No expiration' },
 ];
 
@@ -43,7 +43,7 @@ export function formatCredits(value: number): string {
 
 export function formatValidity(days: number | null): string {
   if (days === null) return 'No expiration';
-  return `${days} days after award`;
+  return `${days} days after signup`;
 }
 
 export function formatDateTimeInZone(iso: string, timeZone: string): string {

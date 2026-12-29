@@ -32,8 +32,9 @@ export function ReviewsTab({ reviews, isAdmin, onApprove, onReject }: ReviewsTab
       if (!q) return true;
       return (
         r.campaignName.toLowerCase().includes(q) ||
-        r.inviterName.toLowerCase().includes(q) ||
-        r.friendName.toLowerCase().includes(q) ||
+        r.campaignCode.toLowerCase().includes(q) ||
+        r.userName.toLowerCase().includes(q) ||
+        r.userEmail.toLowerCase().includes(q) ||
         r.reason.toLowerCase().includes(q)
       );
     });
@@ -84,15 +85,15 @@ export function ReviewsTab({ reviews, isAdmin, onApprove, onReject }: ReviewsTab
               <ShieldCheck size={22} />
             </div>
             <h3 className="empty-title">No review items found</h3>
-            <p className="empty-sub">All matching referral checks have been processed.</p>
+            <p className="empty-sub">All matching signup checks have been processed.</p>
           </div>
         ) : (
           <div className="table-scroll">
-            <table className="campaigns-table" aria-label="Pending referral reviews">
+            <table className="campaigns-table" aria-label="Pending signup reviews">
               <thead>
                 <tr>
-                  <th>Referral Pair</th>
-                  <th>Campaign</th>
+                  <th>User Signup</th>
+                  <th>Campaign & Code</th>
                   <th>Flag Reason</th>
                   <th>Reserved Credits</th>
                   <th>Status</th>
@@ -103,16 +104,17 @@ export function ReviewsTab({ reviews, isAdmin, onApprove, onReject }: ReviewsTab
                 {filtered.map((item) => (
                   <tr key={item.id} style={{ cursor: 'default' }}>
                     <td>
-                      <div className="cell-title">
-                        {item.inviterName} → {item.friendName}
-                      </div>
+                      <div className="cell-title">{item.userName}</div>
                       <div className="cell-sub">
-                        {item.inviterEmail} · {formatRelativeTime(item.submittedAt)}
+                        {item.userEmail} · {formatRelativeTime(item.submittedAt)}
                       </div>
                     </td>
                     <td>
                       <div className="cell-title" style={{ fontSize: 13 }}>
                         {item.campaignName}
+                      </div>
+                      <div className="cell-sub" style={{ fontFamily: 'ui-monospace, monospace' }}>
+                        {item.campaignCode}
                       </div>
                     </td>
                     <td style={{ maxWidth: 280 }}>

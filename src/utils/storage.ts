@@ -12,7 +12,7 @@ import {
   SEED_REVIEWS,
 } from '../data/seedData';
 
-const STORAGE_KEY = 'campaigns_admin_panel_v1';
+const STORAGE_KEY = 'campaigns_admin_panel_v2';
 const THEME_KEY = 'campaigns_admin_theme_v1';
 
 export interface PersistedState {
@@ -27,14 +27,17 @@ export function getInitialState(): PersistedState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
-      if (
+      const validCampaigns =
         Array.isArray(parsed.campaigns) &&
+        parsed.campaigns.every((c) => typeof c.signupCredits === 'number');
+      if (
+        validCampaigns &&
         Array.isArray(parsed.awardEvents) &&
         Array.isArray(parsed.reviews) &&
         Array.isArray(parsed.emails)
       ) {
         return {
-          campaigns: parsed.campaigns,
+          campaigns: parsed.campaigns!,
           awardEvents: parsed.awardEvents,
           reviews: parsed.reviews,
           emails: parsed.emails,

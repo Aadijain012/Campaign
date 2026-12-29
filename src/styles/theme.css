@@ -936,6 +936,21 @@ button:disabled {
   border-color: var(--primary-border);
 }
 
+.code-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--bg-chip);
+  border: 1px solid var(--border-default);
+  color: var(--text-accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
 .inline-edit-wrap {
   display: flex;
   align-items: center;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pencil, X, Share2 } from 'lucide-react';
+import { Pencil, X, Share2, Copy, Check } from 'lucide-react';
 import type { Campaign, CampaignStatus } from '../types/campaign';
 import {
   TIMEZONES,
@@ -14,18 +14,19 @@ import {
 
 interface CampaignDetailsDrawerProps {
   campaign: Campaign;
+  allCodes: Array<{ id: string; code: string }>;
   reportingTimezone: string;
   initialEditMode: boolean;
   isAdmin: boolean;
   onClose: () => void;
+  onCopiedCode: (code: string) => void;
   onSave: (
     id: string,
     updates: {
       name: string;
       code: string;
       description: string;
-      inviterCredits: number;
-      friendCredits: number;
+      signupCredits: number;
       validityDays: number | null;
       totalBudget: number;
       startDate: string;
@@ -41,8 +42,7 @@ interface DraftValues {
   name: string;
   code: string;
   description: string;
-  inviterCredits: string;
-  friendCredits: string;
+  signupCredits: string;
   validityDays: string;
   totalBudget: string;
   startLocal: string;
@@ -55,8 +55,7 @@ function buildDraft(c: Campaign): DraftValues {
     name: c.name,
     code: c.code,
     description: c.description,
-    inviterCredits: String(c.inviterCredits),
-    friendCredits: String(c.friendCredits),
+    signupCredits: String(c.signupCredits),
     validityDays: c.validityDays === null ? 'none' : String(c.validityDays),
     totalBudget: String(c.totalBudget),
     startLocal: isoToDatetimeLocal(c.startDate, c.timezone),
@@ -67,23 +66,25 @@ function buildDraft(c: Campaign): DraftValues {
 
 export function CampaignDetailsDrawer({
   campaign,
+  allCodes,
   reportingTimezone,
   initialEditMode,
   isAdmin,
   onClose,
+  onCopiedCode,
   onSave,
   onChangeStatus,
   onShare,
 }: CampaignDetailsDrawerProps) {
   const [editMode, setEditMode] = useState(isAdmin && initialEditMode);
   const [draft, setDraft] = useState<DraftValues>(() => buildDraft(campaign));
+  const [codeCopied, setCodeCopied] = useState(false);
 
   useEffect(() => {
     setDraft(buildDraft(campaign));
     setEditMode(isAdmin && initialEditMode);
   }, [campaign.id, initialEditMode, isAdmin]);
 
-  // Keep read-only fields fresh if updated externally (e.g. inline edit or review approval)
   useEffect(() => {
     if (!editMode) {
       setDraft(buildDraft(campaign));
@@ -99,26 +100,35 @@ export function CampaignDetailsDrawer({
   }, [onClose]);
 
   const parsedBudget = Number(draft.totalBudget);
-  const parsedInviter = Number(draft.inviterCredits);
-  const parsedFriend = Number(draft.friendCredits);
+  const parsedSignupCredits = Number(draft.signupCredits);
 
   const liveBudget = Number.isFinite(parsedBudget) ? Math.max(0, parsedBudget) : 0;
+  const liveCredits = Number.isFinite(parsedSignupCredits)
+    ? Math.max(0, parsedSignupCredits)
+    : 0;
   const remainingCredits = Math.max(0, liveBudget - campaign.awardedCredits);
   const unreservedCredits = Math.max(
     0,
     liveBudget - campaign.awardedCredits - campaign.reservedCredits
   );
+  const remainingSignups = liveCredits > 0 ? Math.floor(remainingCredits / liveCredits) : 0;
+
+  const cleanedCode = draft.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
 
   const errors = useMemo(() => {
     const e: Record<string, string> = {};
     if (draft.name.trim().length < 2) {
       e.name = 'Campaign name must be at least 2 characters.';
     }
-    if (!Number.isFinite(parsedInviter) || parsedInviter < 0) {
-      e.inviter = 'Enter 0 or more credits.';
+    if (cleanedCode.length < 3) {
+      e.code = 'Code must be at least 3 chars (A-Z, 0-9, -, _).';
+    } else if (
+      allCodes.some((entry) => entry.id !== campaign.id && entry.code.toUpperCase() === cleanedCode)
+    ) {
+      e.code = 'This campaign code is already in use.';
     }
-    if (!Number.isFinite(parsedFriend) || parsedFriend < 0) {
-      e.friend = 'Enter 0 or more credits.';
+    if (!Number.isFinite(parsedSignupCredits) || parsedSignupCredits <= 0) {
+      e.credits = 'Enter credits greater than 0.';
     }
     if (!Number.isFinite(parsedBudget) || parsedBudget < campaign.awardedCredits) {
       e.budget = `Cannot be less than already awarded (${formatCredits(campaign.awardedCredits)} credits).`;
@@ -131,7 +141,7 @@ export function CampaignDetailsDrawer({
       }
     }
     return e;
-  }, [draft, parsedInviter, parsedFriend, parsedBudget, campaign.awardedCredits]);
+  }, [draft, cleanedCode, allCodes, campaign.id, parsedSignupCredits, parsedBudget, campaign.awardedCredits]);
 
   const hasErrors = Object.keys(errors).length > 0;
 
@@ -155,14 +165,29 @@ export function CampaignDetailsDrawer({
     }));
   };
 
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(campaign.code);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = campaign.code;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCodeCopied(true);
+    onCopiedCode(campaign.code);
+    setTimeout(() => setCodeCopied(false), 1500);
+  };
+
   const handleSave = () => {
     if (!isAdmin || hasErrors) return;
     onSave(campaign.id, {
       name: draft.name.trim(),
-      code: draft.code.trim().toUpperCase() || campaign.code,
+      code: cleanedCode,
       description: draft.description.trim(),
-      inviterCredits: Math.round(parsedInviter),
-      friendCredits: Math.round(parsedFriend),
+      signupCredits: Math.round(parsedSignupCredits),
       validityDays: draft.validityDays === 'none' ? null : Number(draft.validityDays),
       totalBudget: Math.round(parsedBudget),
       startDate: datetimeLocalToIso(draft.startLocal, draft.timezone),
@@ -268,56 +293,61 @@ export function CampaignDetailsDrawer({
               )}
             </div>
 
-            <div className="field-grid-2">
-              <div className="field-group">
-                <label className="field-label" htmlFor="drawer-camp-code">
-                  Referral Code
-                </label>
-                {editMode ? (
+            <div className="field-group">
+              <label className="field-label" htmlFor="drawer-camp-code">
+                Campaign Code
+              </label>
+              {editMode ? (
+                <>
                   <input
                     id="drawer-camp-code"
                     type="text"
-                    className="input"
+                    className={`input ${errors.code ? 'error' : ''}`}
                     value={draft.code}
+                    maxLength={24}
                     onChange={(e) =>
                       setDraft((p) => ({ ...p, code: e.target.value.toUpperCase() }))
                     }
-                    style={{ fontFamily: 'ui-monospace, monospace' }}
+                    style={{ fontFamily: 'ui-monospace, monospace', letterSpacing: '0.03em' }}
                   />
-                ) : (
-                  <div
-                    className="field-static-box"
-                    style={{
-                      fontFamily: 'ui-monospace, monospace',
-                      fontSize: 12.5,
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <span>{campaign.code}</span>
+                  {errors.code && <span className="field-error">{errors.code}</span>}
+                </>
+              ) : (
+                <div
+                  className="field-static-box"
+                  style={{
+                    fontFamily: 'ui-monospace, monospace',
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    justifyContent: 'space-between',
+                    letterSpacing: '0.03em',
+                  }}
+                >
+                  <span>{campaign.code}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     <button
                       type="button"
                       className="inline-pencil-btn"
-                      title="Share link & code"
+                      title="Copy code"
+                      onClick={handleCopyCode}
+                    >
+                      {codeCopied ? (
+                        <Check size={14} style={{ color: 'var(--success-text)' }} />
+                      ) : (
+                        <Copy size={13} />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="inline-pencil-btn"
+                      title="Share signup link & code"
                       onClick={() => onShare(campaign)}
                     >
                       <Share2 size={13} />
                     </button>
                   </div>
-                )}
-              </div>
-
-              <div className="field-group">
-                <span className="field-label">Total Per Referral</span>
-                <div className="field-static-box" style={{ color: 'var(--text-accent)' }}>
-                  {formatCredits(
-                    editMode
-                      ? (Number.isFinite(parsedInviter) ? parsedInviter : 0) +
-                          (Number.isFinite(parsedFriend) ? parsedFriend : 0)
-                      : campaign.inviterCredits + campaign.friendCredits
-                  )}{' '}
-                  credits
                 </div>
-              </div>
+              )}
             </div>
 
             <div className="field-group">
@@ -340,66 +370,43 @@ export function CampaignDetailsDrawer({
             </div>
           </div>
 
-          {/* Reward Credits */}
+          {/* Signup Reward Credits */}
           <div className="drawer-section">
-            <div className="drawer-section-title">Reward Credits</div>
+            <div className="drawer-section-title">Signup Reward</div>
 
-            <div className="field-grid-2">
-              <div className="field-group">
-                <label className="field-label" htmlFor="drawer-inviter">
-                  Inviter Gets
-                </label>
-                {editMode ? (
-                  <>
-                    <div className="input-suffix-wrap">
-                      <input
-                        id="drawer-inviter"
-                        type="number"
-                        min={0}
-                        className={`input ${errors.inviter ? 'error' : ''}`}
-                        value={draft.inviterCredits}
-                        onChange={(e) =>
-                          setDraft((p) => ({ ...p, inviterCredits: e.target.value }))
-                        }
-                      />
-                      <span className="input-suffix">credits</span>
-                    </div>
-                    {errors.inviter && <span className="field-error">{errors.inviter}</span>}
-                  </>
-                ) : (
-                  <div className="field-static-box">
-                    {formatCredits(campaign.inviterCredits)} credits
+            <div className="field-group">
+              <label className="field-label" htmlFor="drawer-signup-credits">
+                Credits on Signup
+              </label>
+              {editMode ? (
+                <>
+                  <div className="input-suffix-wrap">
+                    <input
+                      id="drawer-signup-credits"
+                      type="number"
+                      min={1}
+                      className={`input ${errors.credits ? 'error' : ''}`}
+                      value={draft.signupCredits}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, signupCredits: e.target.value }))
+                      }
+                    />
+                    <span className="input-suffix">credits</span>
                   </div>
-                )}
-              </div>
-
-              <div className="field-group">
-                <label className="field-label" htmlFor="drawer-friend">
-                  Friend Gets
-                </label>
-                {editMode ? (
-                  <>
-                    <div className="input-suffix-wrap">
-                      <input
-                        id="drawer-friend"
-                        type="number"
-                        min={0}
-                        className={`input ${errors.friend ? 'error' : ''}`}
-                        value={draft.friendCredits}
-                        onChange={(e) =>
-                          setDraft((p) => ({ ...p, friendCredits: e.target.value }))
-                        }
-                      />
-                      <span className="input-suffix">credits</span>
-                    </div>
-                    {errors.friend && <span className="field-error">{errors.friend}</span>}
-                  </>
-                ) : (
-                  <div className="field-static-box">
-                    {formatCredits(campaign.friendCredits)} credits
-                  </div>
-                )}
-              </div>
+                  {errors.credits && <span className="field-error">{errors.credits}</span>}
+                </>
+              ) : (
+                <div className="field-static-box" style={{ color: 'var(--text-accent)', fontWeight: 600 }}>
+                  {formatCredits(campaign.signupCredits)} credits
+                </div>
+              )}
+              <span className="field-hint">
+                Credited to a user when signing up using code{' '}
+                <strong style={{ color: 'var(--text-secondary)' }}>
+                  {editMode ? cleanedCode || '—' : campaign.code}
+                </strong>
+                .
+              </span>
             </div>
 
             <div className="field-group">
@@ -487,8 +494,8 @@ export function CampaignDetailsDrawer({
                 )}
               </div>
               <span className="field-hint">
-                Awarded: {formatCredits(campaign.awardedCredits)} · Unreserved available:{' '}
-                {formatCredits(unreservedCredits)}
+                Awarded: {formatCredits(campaign.awardedCredits)} · Unreserved:{' '}
+                {formatCredits(unreservedCredits)} · ~{formatCredits(remainingSignups)} signups left
               </span>
               {liveBudget < campaign.awardedCredits + campaign.reservedCredits &&
                 !errors.budget && (

@@ -22,12 +22,10 @@ export function ShareModal({ campaign, onClose, onCopied }: ShareModalProps) {
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://app.growthos.io';
-  const shareUrl = `${origin}/refer?campaign=${encodeURIComponent(campaign.code)}`;
-  const shareMessage = `Join via "${campaign.name}" with code ${campaign.code}! You get ${formatCredits(
-    campaign.friendCredits
-  )} credits and I get ${formatCredits(campaign.inviterCredits)} credits (${formatValidity(
-    campaign.validityDays
-  )}). ${shareUrl}`;
+  const shareUrl = `${origin}/signup?code=${encodeURIComponent(campaign.code)}`;
+  const shareMessage = `Sign up using campaign code ${campaign.code} for "${campaign.name}" and receive ${formatCredits(
+    campaign.signupCredits
+  )} credits (${formatValidity(campaign.validityDays)}). ${shareUrl}`;
 
   const copyText = async (text: string, key: 'link' | 'code' | 'msg', label: string) => {
     try {
@@ -74,14 +72,14 @@ export function ShareModal({ campaign, onClose, onCopied }: ShareModalProps) {
         <div className="modal-body">
           <div className="field-group">
             <label className="field-label" htmlFor="share-link-input">
-              Referral Link
+              Signup Link
             </label>
             <div className="copy-box">
               <input id="share-link-input" className="input" value={shareUrl} readOnly />
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => copyText(shareUrl, 'link', 'Referral link copied')}
+                onClick={() => copyText(shareUrl, 'link', 'Signup link copied')}
               >
                 {copiedKey === 'link' ? <Check size={15} /> : <Copy size={15} />}
                 <span>{copiedKey === 'link' ? 'Copied' : 'Copy'}</span>

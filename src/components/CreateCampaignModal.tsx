@@ -10,14 +10,14 @@ import {
 } from '../utils/format';
 
 interface CreateCampaignModalProps {
+  existingCodes: string[];
   defaultTimezone: string;
   onClose: () => void;
   onCreate: (payload: {
     name: string;
     code: string;
     description: string;
-    inviterCredits: number;
-    friendCredits: number;
+    signupCredits: number;
     validityDays: number | null;
     totalBudget: number;
     startDate: string;
@@ -28,6 +28,7 @@ interface CreateCampaignModalProps {
 }
 
 export function CreateCampaignModal({
+  existingCodes,
   defaultTimezone,
   onClose,
   onCreate,
@@ -36,8 +37,7 @@ export function CreateCampaignModal({
   const [code, setCode] = useState('');
   const [codeTouched, setCodeTouched] = useState(false);
   const [description, setDescription] = useState('');
-  const [inviterCredits, setInviterCredits] = useState('250');
-  const [friendCredits, setFriendCredits] = useState('500');
+  const [signupCredits, setSignupCredits] = useState('500');
   const [validityDays, setValidityDays] = useState('30');
   const [totalBudget, setTotalBudget] = useState('100000');
   const [startLocal, setStartLocal] = useState('2026-12-30T10:00');
@@ -54,18 +54,24 @@ export function CreateCampaignModal({
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const inviterNum = Math.max(0, Math.round(Number(inviterCredits) || 0));
-  const friendNum = Math.max(0, Math.round(Number(friendCredits) || 0));
+  const creditsNum = Math.max(0, Math.round(Number(signupCredits) || 0));
   const budgetNum = Math.max(0, Math.round(Number(totalBudget) || 0));
-  const perReferral = inviterNum + friendNum;
-  const maxReferrals = perReferral > 0 ? Math.floor(budgetNum / perReferral) : 0;
+  const maxSignups = creditsNum > 0 ? Math.floor(budgetNum / creditsNum) : 0;
+  const cleanedCode = (code.trim() || slugifyCode(name))
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '');
 
   const startIso = datetimeLocalToIso(startLocal, timezone);
   const endIso = datetimeLocalToIso(endLocal, timezone);
 
   const errors: Record<string, string> = {};
   if (name.trim().length < 2) errors.name = 'Enter a campaign name (min 2 characters).';
-  if (perReferral <= 0) errors.reward = 'At least one reward (inviter or friend) must be > 0.';
+  if (cleanedCode.length < 3) {
+    errors.code = 'Code must be at least 3 chars (A-Z, 0-9, -, _).';
+  } else if (existingCodes.some((c) => c.toUpperCase() === cleanedCode)) {
+    errors.code = 'This campaign code already exists.';
+  }
+  if (creditsNum <= 0) errors.credits = 'Signup credits must be greater than 0.';
   if (budgetNum <= 0) errors.budget = 'Budget cap must be greater than 0.';
   if (new Date(endIso).getTime() <= new Date(startIso).getTime()) {
     errors.schedule = 'End date must be after start date.';
@@ -84,10 +90,9 @@ export function CreateCampaignModal({
     if (Object.keys(errors).length > 0) return;
     onCreate({
       name: name.trim(),
-      code: (code.trim() || slugifyCode(name)).toUpperCase(),
+      code: cleanedCode,
       description: description.trim(),
-      inviterCredits: inviterNum,
-      friendCredits: friendNum,
+      signupCredits: creditsNum,
       validityDays: validityDays === 'none' ? null : Number(validityDays),
       totalBudget: budgetNum,
       startDate: startIso,
@@ -131,7 +136,7 @@ export function CreateCampaignModal({
                   id="new-camp-name"
                   type="text"
                   className={`input ${submitted && errors.name ? 'error' : ''}`}
-                  placeholder="e.g., Republic Day Referral"
+                  placeholder="e.g., Republic Day Signup"
                   value={name}
                   autoFocus
                   maxLength={80}
@@ -142,20 +147,22 @@ export function CreateCampaignModal({
 
               <div className="field-group">
                 <label className="field-label" htmlFor="new-camp-code">
-                  Referral Code
+                  Campaign Code *
                 </label>
                 <input
                   id="new-camp-code"
                   type="text"
-                  className="input"
-                  placeholder="AUTO-GENERATED"
+                  className={`input ${submitted && errors.code ? 'error' : ''}`}
+                  placeholder="e.g., REPUBLIC27"
                   value={code}
-                  style={{ fontFamily: 'ui-monospace, monospace' }}
+                  maxLength={24}
+                  style={{ fontFamily: 'ui-monospace, monospace', letterSpacing: '0.03em' }}
                   onChange={(e) => {
                     setCodeTouched(true);
                     setCode(e.target.value.toUpperCase());
                   }}
                 />
+                {submitted && errors.code && <span className="field-error">{errors.code}</span>}
               </div>
             </div>
 
@@ -175,59 +182,22 @@ export function CreateCampaignModal({
 
             <div className="field-grid-2">
               <div className="field-group">
-                <label className="field-label" htmlFor="new-inviter">
-                  Inviter Gets
+                <label className="field-label" htmlFor="new-signup-credits">
+                  Credits on Signup *
                 </label>
                 <div className="input-suffix-wrap">
                   <input
-                    id="new-inviter"
+                    id="new-signup-credits"
                     type="number"
-                    min={0}
-                    className={`input ${submitted && errors.reward ? 'error' : ''}`}
-                    value={inviterCredits}
-                    onChange={(e) => setInviterCredits(e.target.value)}
+                    min={1}
+                    className={`input ${submitted && errors.credits ? 'error' : ''}`}
+                    value={signupCredits}
+                    onChange={(e) => setSignupCredits(e.target.value)}
                   />
                   <span className="input-suffix">credits</span>
                 </div>
-              </div>
-
-              <div className="field-group">
-                <label className="field-label" htmlFor="new-friend">
-                  Friend Gets
-                </label>
-                <div className="input-suffix-wrap">
-                  <input
-                    id="new-friend"
-                    type="number"
-                    min={0}
-                    className={`input ${submitted && errors.reward ? 'error' : ''}`}
-                    value={friendCredits}
-                    onChange={(e) => setFriendCredits(e.target.value)}
-                  />
-                  <span className="input-suffix">credits</span>
-                </div>
-              </div>
-            </div>
-            {submitted && errors.reward && <span className="field-error">{errors.reward}</span>}
-
-            <div className="field-grid-2">
-              <div className="field-group">
-                <label className="field-label" htmlFor="new-budget">
-                  Total Budget Cap *
-                </label>
-                <div className="input-suffix-wrap">
-                  <input
-                    id="new-budget"
-                    type="number"
-                    min={0}
-                    className={`input ${submitted && errors.budget ? 'error' : ''}`}
-                    value={totalBudget}
-                    onChange={(e) => setTotalBudget(e.target.value)}
-                  />
-                  <span className="input-suffix">credits</span>
-                </div>
-                {submitted && errors.budget && (
-                  <span className="field-error">{errors.budget}</span>
+                {submitted && errors.credits && (
+                  <span className="field-error">{errors.credits}</span>
                 )}
               </div>
 
@@ -253,13 +223,33 @@ export function CreateCampaignModal({
               </div>
             </div>
 
+            <div className="field-group">
+              <label className="field-label" htmlFor="new-budget">
+                Total Budget Cap *
+              </label>
+              <div className="input-suffix-wrap">
+                <input
+                  id="new-budget"
+                  type="number"
+                  min={1}
+                  className={`input ${submitted && errors.budget ? 'error' : ''}`}
+                  value={totalBudget}
+                  onChange={(e) => setTotalBudget(e.target.value)}
+                />
+                <span className="input-suffix">credits</span>
+              </div>
+              {submitted && errors.budget && (
+                <span className="field-error">{errors.budget}</span>
+              )}
+            </div>
+
             <div className="preview-banner">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
                 <Sparkles size={14} />
-                Total per referral: {formatCredits(perReferral)} credits
+                User gets {formatCredits(creditsNum)} credits on signup
               </span>
               <span>
-                Budget supports ~{formatCredits(maxReferrals)} completed referrals
+                Budget supports ~{formatCredits(maxSignups)} signups
               </span>
             </div>
 
